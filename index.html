@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<!-- La page ne peut parler qu'à ces deux services, à personne d'autre. « wss: » est écrit en entier : Safari 12 l'exige. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src https://api.elevenlabs.io wss://api.elevenlabs.io wss://stt-rt.soniox.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="format-detection" content="telephone=no">
+<!-- Pas de « apple-mobile-web-app-capable » ni de manifest : en plein écran, iOS 12 bloque le micro
+     (https://bugs.webkit.org/show_bug.cgi?id=185448). L'icône doit ouvrir Safari. -->
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<title>Capito</title>
+<style>
+/* Écrit pour Safari 12 (iPhone 6) : pas de syntaxe CSS récente. */
+:root {
+  --papier: #fffaf0;
+  --encre: #17130f;
+  --passe: #6f665a;      /* phrases déjà dites : plus douces, encore très lisibles */
+  --vert: #14573f;
+  --alerte: #ffd25e;
+  --taille: 34px;        /* taille du texte transcrit, ajustée plus bas en JavaScript */
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  background: var(--papier); color: var(--encre);
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  overflow: hidden;
+}
+button {
+  font: inherit; color: inherit; background: none; border: 0; border-radius: 0;
+  cursor: pointer; -webkit-appearance: none; appearance: none;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  -webkit-user-select: none; user-select: none;
+}
+button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
+.souris button:focus { outline: none; }
+
+/* ---------- L'application ---------- */
+#app {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0;
+  background: var(--papier); overflow: hidden;
+}
+.ecran { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; }
+/* iPhone sans bouton rond : laisser libre le trait du bas quand Safari cache sa barre. */
+@supports (bottom: env(safe-area-inset-bottom)) { .ecran { bottom: env(safe-area-inset-bottom); } }
+
+/* Écran 1 : un seul gros bouton (et, s'il y a deux services, le petit choix dessous). */
+#accueil { flex-direction: column; padding: 14px; text-align: center; }
+#consigne { flex: none; padding: 10px 8px 20px; font-size: 27px; line-height: 1.3; font-weight: 700; }
+#ajouter-cle { align-self: center; padding: 18px 28px; border-radius: 14px; background: var(--vert); color: #fff; font-size: 24px; font-weight: 700; text-decoration: none; }
+#accueil.sans-bouton { justify-content: center; }
+#accueil.sans-bouton .ecouter { display: none; }
+.ecouter {
+  border-radius: 30px; background: var(--vert); color: #fff; font-weight: 700; line-height: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.ecouter:active { background: #0c3c2b; }
+.ecouter svg { display: block; flex: none; }
+#accueil .ecouter { flex: 1 1 0%; min-height: 0; font-size: 58px; letter-spacing: -1px; }
+#accueil .ecouter svg { width: 120px; height: 120px; margin-bottom: 22px; }
+.paysage #consigne { padding: 2px 8px 12px; font-size: 23px; }
+.paysage #accueil .ecouter svg { width: 90px; height: 90px; margin-bottom: 12px; }
+
+.essais { flex: none; display: flex; justify-content: center; margin-top: 12px; }
+.essais button { height: 44px; padding: 0 16px; font-size: 18px; font-weight: 500; color: var(--passe); border: 2px solid transparent; border-radius: 10px; }
+.essais button[aria-pressed="true"] { color: var(--encre); font-weight: 700; border-color: #8b8173; }
+
+/* Écran 2 : le texte. */
+#direct { flex-direction: column; }
+.paysage #direct { flex-direction: row; }
+#colonne { flex: 1 1 0%; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+#zone { flex: 1 1 0%; min-height: 0; position: relative; display: flex; flex-direction: column; }
+/* Le message à montrer à la personne en face. */
+#carte {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 2; overflow: auto;
+  background: var(--vert); color: #fff; padding: 16px 20px; display: flex; flex-direction: column;
+}
+#carte div { margin: auto 0; }
+#carte p { font-size: 33px; line-height: 1.2; font-weight: 600; }
+#carte p.fort { font-size: 68px; line-height: 1; font-weight: 800; letter-spacing: -2px; margin-top: 18px; }
+#carte p.promesse { font-size: 24px; margin-top: 24px; }
+@media (min-height: 600px) { #carte p.fort { margin-top: 30px; } #carte p.promesse { margin-top: 36px; } }
+.paysage #carte p { font-size: 28px; }
+.paysage #carte p.fort { margin: 12px 0; font-size: 72px; }
+.paysage #carte p.promesse { font-size: 22px; margin-top: 14px; }
+#defile {
+  flex: 1 1 0%; min-height: 0; position: relative;
+  overflow-x: hidden; overflow-y: scroll; -webkit-overflow-scrolling: touch;
+  overflow-anchor: none;   /* Chrome : c'est notre code qui tient le texte en place, pas lui */
+}
+#defile::-webkit-scrollbar { display: none; }
+#coupe { position: relative; overflow: hidden; }   /* empêche le glissement d'allonger la page */
+#fil { padding: 8px 0 12px; }
+
+/* Une phrase par ligne. Petit espace (16) entre deux phrases d'une même voix, grand (30) quand la voix change. */
+.tour { position: relative; padding: 2px 10px 4px 46px; margin-top: 30px; }
+.tour p + p { margin-top: 16px; }
+/* Voix pas encore reconnue : petit espace, 2 + 4 + 10 = 16. */
+.tour.proche { margin-top: 10px; }
+/* Long discours rangé en plusieurs morceaux, même voix : 4 + 12 = 16, la bande de couleur continue, sans répéter le numéro. */
+.tour.suite { margin-top: 0; padding-top: 12px; }
+.suite .voix { font-size: 0; }
+.tour .voix {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 36px;
+  color: #fff; font-size: 27px; line-height: 48px; font-weight: 700; text-align: center;
+}
+.tour p {
+  font-size: var(--taille); line-height: 1.24; font-weight: 600; letter-spacing: -0.3px;
+  color: var(--passe); word-wrap: break-word; overflow-wrap: break-word;
+}
+.tour.actuel p { color: #000; }
+.v1 .voix { background: #0b5cad; }
+.v2 .voix { background: #b8430a; }
+.v3 .voix { background: #7a2478; }
+.v4 .voix { background: #4b5f00; }
+.v5 .voix { background: #a3123f; }
+.v6 .voix { background: #00626b; }
+.v7 .voix { background: #5b3fb0; }
+.v8 .voix { background: #6b4420; }   /* au-delà de 8 voix les couleurs reviennent, le numéro reste unique */
+.v0 .voix { background: #6b645b; }
+.corrige { background: #ffe39a; }
+#fil .coupure { padding: 16px 12px 4px 46px; font-size: 22px; font-weight: 600; font-style: italic; color: var(--passe); }
+/* Une seule voix : ni couleur ni numéro. Leur place reste libre, pour que le texte ne bouge pas quand une deuxième voix arrive. */
+.une-voix .voix { visibility: hidden; }
+#debut { padding: 0 20px 16px; font-size: 34px; line-height: 1.25; font-weight: 700; }
+#debut p + p { margin-top: 20px; font-size: 24px; font-weight: 600; }
+
+#message {
+  flex: none; background: var(--alerte); color: #000;
+  padding: 14px 18px 16px; font-size: 27px; line-height: 1.25; font-weight: 700;
+}
+
+#barre {
+  flex: none; display: flex; align-items: center; justify-content: space-between;
+  height: 76px; padding: 0 10px; border-top: 2px solid #d9cfbd;
+}
+#etat { padding-left: 4px; font-size: 18px; white-space: nowrap; font-weight: 600; color: var(--vert); }
+#etat i {
+  display: inline-block; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--vert); margin-right: 9px;
+}
+#revenir {
+  flex: 1 1 auto; height: 64px; margin-right: 8px; border-radius: 12px;
+  background: var(--vert); color: #fff; font-size: 21px; line-height: 1.2; font-weight: 800; white-space: nowrap;
+}
+#revenir svg { width: 18px; height: 18px; margin-right: 7px; vertical-align: -2px; }
+#depuis { display: block; font-size: 17px; font-weight: 600; }
+#montrer {
+  flex: none; height: 56px; padding: 0 11px; margin-left: auto; border-radius: 10px;
+  border: 2px solid var(--vert); color: var(--vert); font-size: 18px; line-height: 1.1; font-weight: 700;
+}
+#montrer:active { background: #dfeadf; }
+#montrer span { display: block; }
+#arreter {
+  flex: none; height: 56px; padding: 0 14px; margin-left: 8px; border-radius: 10px;
+  border: 2px solid #8b8173; font-size: 20px; font-weight: 600;
+}
+#arreter:active { background: #eadfcb; }
+#arreter i { display: inline-block; width: 14px; height: 14px; background: var(--encre); margin-right: 9px; }
+
+/* Écoute arrêtée : le texte reste, un grand bouton pour repartir. */
+#repos { flex: none; padding: 12px; border-top: 2px solid #d9cfbd; }
+#repos .ecouter { width: 100%; height: 92px; border-radius: 18px; font-size: 34px; flex-direction: row; }
+#repos .ecouter svg { width: 46px; height: 46px; margin-right: 12px; }
+#repos .essais { margin-top: 8px; }
+
+/* En paysage la hauteur est rare : la barre passe sur le côté. */
+.paysage #barre {
+  width: 132px; height: auto; flex-direction: column; align-items: stretch;
+  padding: 14px 10px; border-top: 0; border-left: 2px solid #d9cfbd;
+}
+.paysage #etat { padding: 0; text-align: center; font-size: 16px; }
+.paysage #etat i { width: 12px; height: 12px; margin-right: 5px; }
+.paysage #revenir { flex: none; height: 150px; font-size: 19px; margin: 0; white-space: normal; line-height: 1.2; }
+.paysage #revenir svg { display: block; width: 26px; height: 26px; margin: 0 auto 6px; }
+.paysage #montrer { margin: 16px 0 0; height: 64px; }
+.paysage #arreter { margin: auto 0 0; padding: 0; height: 60px; }
+.paysage #repos { width: 170px; display: flex; flex-direction: column; border-top: 0; border-left: 2px solid #d9cfbd; }
+.paysage #repos .ecouter { flex: 1 1 0%; min-height: 0; height: auto; font-size: 28px; flex-direction: column; }
+.paysage #repos .ecouter svg { width: 60px; height: 60px; margin: 0 0 10px; }
+.paysage #repos .essais { flex-direction: column; }
+.paysage #repos .essais button { height: 38px; padding: 0 7px; font-size: 16px; }
+.paysage #message { font-size: 25px; padding: 10px 16px 12px; }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <section class="ecran" id="accueil">
+    <p id="consigne" role="alert" hidden></p>
+    <a id="ajouter-cle" href="cles.html" target="_top" hidden>Ajouter ma clé</a>
+    <button type="button" class="ecouter"><svg viewBox="0 0 60 60" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" aria-hidden="true"><rect x="20" y="4" width="20" height="32" rx="10" fill="#fff" stroke="none"/><path d="M11 27a19 19 0 0 0 38 0M30 46v9M20 56h20"/></svg><span>Écouter</span></button>
+    <div class="essais" role="group" aria-label="Service utilisé" hidden></div>
+  </section>
+
+  <section class="ecran" id="direct" hidden>
+    <div id="colonne">
+      <div id="zone">
+        <div id="defile"><div id="coupe"><div id="fil"></div></div></div>
+        <div id="carte" hidden><div>
+          <p>Je n’entends pas bien.</p>
+          <p class="fort">Parlez ici</p>
+          <p class="promesse">L’app n’enregistre rien.</p>
+        </div></div>
+      </div>
+      <div id="message" role="alert" hidden></div>
+    </div>
+    <div id="barre">
+      <span id="etat"><i></i><span id="etat-mot">En direct</span></span>
+      <button id="revenir" type="button" hidden><svg viewBox="0 0 18 18" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v13M3 9.5l6 6 6-6"/></svg>Revenir au direct<span id="depuis" hidden></span></button>
+      <button id="montrer" type="button"><span id="montrer-1">Parlez</span><span id="montrer-2">ici</span></button>
+      <button id="arreter" type="button"><i></i>Arrêter</button>
+    </div>
+    <div id="repos" hidden>
+      <button type="button" class="ecouter"><svg viewBox="0 0 60 60" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" aria-hidden="true"><rect x="20" y="4" width="20" height="32" rx="10" fill="#fff" stroke="none"/><path d="M11 27a19 19 0 0 0 38 0M30 46v9M20 56h20"/></svg><span>Écouter</span></button>
+      <div class="essais" role="group" aria-label="Service utilisé" hidden></div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+/* Écrit en JavaScript ancien (2009) exprès : l'iPhone 6 s'arrête à Safari 12. */
+(function () {
+  'use strict';
+
+  /* ===== Réglages ===== */
+
+  /* Le micro. Les trois « améliorations » habituelles sont faites pour UNE personne qui parle
+     tout près de l'appareil : elles baissent ou effacent les voix plus lointaines, donc ici
+     les gens autour de la table. On coupe l'anti-écho et l'anti-bruit. On garde le volume
+     automatique, qui remonte les voix faibles (Safari 12 l'ignore, les téléphones récents non). */
+  var MICRO = { echoCancellation: false, noiseSuppression: false, autoGainControl: true };
+  var GRAVE = 90;                 /* vent, moteurs, chocs sur la table : ce qui est plus grave que 90 Hz est affaibli */
+
+  var FREQUENCE = 16000;          /* son envoyé aux services : 16 000 mesures par seconde */
+  var MORCEAU = 3200;             /* envoyé par morceaux de 0,2 seconde */
+  var ATTENTE_MAX = 25;           /* son gardé pendant une connexion : 25 morceaux = 5 secondes */
+  var SILENCE = 20000;            /* sans aucun mot depuis 20 s : conseiller de rapprocher le téléphone */
+  var OUBLI = 600000;             /* sans aucun mot depuis 10 min : arrêter, car le service fait payer le silence */
+  var DELAIS = [500, 1000, 2000, 4000, 8000];   /* attente avant chaque nouvel essai de connexion */
+  var TOURS_GARDES = 60;          /* au-delà, les plus vieilles phrases sont effacées (vieux téléphone) */
+
+  function $(id) { return document.getElementById(id); }
+  function maintenant() { return new Date().getTime(); }
+  var app = $('app'), accueil = $('accueil'), direct = $('direct'), defile = $('defile'),
+      fil = $('fil'), message = $('message'), etat = $('etat'), revenir = $('revenir');
+
+  /* « accueil » : le gros bouton ; « ecoute » : en cours ; « repos » : arrêté, le texte reste. */
+  var mode = 'accueil';
+
+  /* ===== Les clés =====
+     Elles ne sont jamais dans ce fichier. Elles arrivent par le lien de préparation
+     (…/#e=clé&s=clé), sont rangées dans ce navigateur, puis effacées de l'adresse. */
+  var RANGEMENT = 'capito.', memoire = {};
+  function lire(nom) {
+    try { return localStorage.getItem(RANGEMENT + nom) || ''; } catch (e) { return memoire[nom] || ''; }
+  }
+  function ranger(nom, valeur) {
+    memoire[nom] = valeur;
+    try {
+      if (valeur) { localStorage.setItem(RANGEMENT + nom, valeur); } else { localStorage.removeItem(RANGEMENT + nom); }
+    } catch (e) { /* stockage interdit : la clé reste en mémoire jusqu'à la fermeture */ }
+  }
+  var Contexte = window.AudioContext || window.webkitAudioContext;
+  var surMac = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);     /* ouvert par « Ouvrir sur ce Mac » */
+  var microPossible = !!(Contexte && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+
+  function recevoirLien() {
+    var morceaux = location.hash.slice(1).split(/&(?:amp;)?/), recu = {}, i, m, vu = false;
+    for (i = 0; i < morceaux.length; i++) {
+      m = /^([es])=(.+)$/.exec(morceaux[i]);
+      if (m) {
+        try { recu[m[1]] = decodeURIComponent(m[2]).replace(/\s/g, ''); vu = true; } catch (e) { /* lien abîmé */ }
+      }
+    }
+    /* Ouvert dans une messagerie (pas de micro) : l'adresse reste entière, pour « Ouvrir dans Safari ». */
+    if (!vu || !microPossible) { return; }
+    ranger('e', recu.e || '');
+    ranger('s', recu.s || '');
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+
+  /* ===== Suivre le direct sans saut =====
+     suit : vrai, le texte défile tout seul ; faux, la personne lit, plus rien ne bouge sous ses yeux.
+     loin : pendant la pause, le bas du texte est sorti de l'écran (y revenir reprend le direct). */
+  var suit = true, doigt = false, loin = false, decalage = 0, ancienBas = 0, image = null, heure = 0;
+  var dernierHaut = 0, phrasesAvant = 0, depuis = 0;
+
+  function basMax() { return Math.max(0, defile.scrollHeight - defile.clientHeight); }
+  function defiler(haut) { defile.scrollTop = haut; dernierHaut = defile.scrollTop; }
+  function vide() { return parseFloat(fil.parentNode.style.paddingTop) || 0; }
+  function reglerVide(v) { fil.parentNode.style.paddingTop = v + 'px'; }
+  function caler() {
+    reglerVide(Math.max(0, defile.clientHeight - fil.offsetHeight));
+    return fil.offsetHeight - defile.clientHeight;
+  }
+  function suivre(doux) {
+    var bas, monte, trop;
+    if (!suit) {
+      /* L'écran a changé de taille : ne pas laisser un grand blanc au-dessus d'un texte court. */
+      trop = doux ? 0 : vide() - Math.max(0, defile.clientHeight - fil.offsetHeight);
+      if (trop > 0) { reglerVide(vide() - trop); defiler(Math.max(0, defile.scrollTop - trop)); }
+      if (basMax() - defile.scrollTop > 12) { loin = true; }
+      compterDepuis();
+      return;
+    }
+    bas = caler(); monte = bas - ancienBas;
+    ancienBas = bas;
+    defiler(basMax());
+    if (!doux) { decalage = 0; } else { decalage = Math.max(0, Math.min(decalage + monte, defile.clientHeight)); }
+    if (image === null) { heure = 0; image = requestAnimationFrame(glisser); }
+    poserDecalage();
+  }
+  function poserDecalage() {
+    fil.style.webkitTransform = fil.style.transform = decalage ? 'translate3d(0,' + decalage.toFixed(1) + 'px,0)' : 'none';
+  }
+  function glisser(t) {
+    var dt = heure ? Math.min(50, t - heure) : 16;
+    heure = t;
+    decalage *= Math.exp(-dt / 110);
+    if (decalage < 0.4) { decalage = 0; }
+    poserDecalage();
+    image = decalage ? requestAnimationFrame(glisser) : null;
+  }
+  function reglerSuivi(oui) {
+    suit = oui;
+    revenir.hidden = oui;
+    $('montrer').hidden = !oui;
+    montrerEtat();
+    if (oui) { suivre(false); return; }
+    loin = basMax() - defile.scrollTop > 12;
+    phrasesAvant = compterPhrases(); depuis = 0;
+    compterDepuis();
+  }
+  /* Le doigt (ou la souris) se pose sur le texte : tout s'arrête là, même au milieu d'un glissement, et reste arrêté. */
+  function arreterSuivi() {
+    var reste = decalage, pris;
+    if (!suit || mode !== 'ecoute' || !blocs.length) { return; }
+    decalage = 0; poserDecalage();
+    pris = Math.min(reste, defile.scrollTop);
+    if (reste > pris) { reglerVide(vide() + reste - pris); }
+    defiler(defile.scrollTop - pris);
+    reglerSuivi(false);
+  }
+  function compterPhrases() {
+    var n = 0, i;
+    for (i = 0; i < blocs.length; i++) { n += blocs[i].ps ? blocs[i].ps.length : 0; }
+    return n;
+  }
+  function compterDepuis() {     /* ne redescend jamais pendant une pause, même si un brouillon raccourcit */
+    depuis = Math.max(depuis, compterPhrases() - phrasesAvant);
+    $('depuis').hidden = !depuis;
+    $('depuis').textContent = depuis > 1 ? depuis + ' nouvelles phrases' : '1 nouvelle phrase';
+  }
+  /* Pendant la pause, si une correction change la hauteur du texte au-dessus, on remet la lecture au même endroit. */
+  function repererLecture() {
+    var haut = defile.getBoundingClientRect().top, i = blocs.length - 1, r = [], b, liste, j;
+    if (suit || i < 0) { return r; }
+    while (i > 0 && blocs[i - 1].el.getBoundingClientRect().bottom > haut) { i--; }
+    b = blocs[i];
+    liste = [b.mots.map(function (m) { return m.el; }), b.ps || []];
+    liste.forEach(function (els) {
+      for (j = 0; j < els.length && els[j].getBoundingClientRect().bottom <= haut; j++) { /* cherche le premier visible */ }
+      if (j < els.length) { r.push(els[j]); }
+    });
+    r.push(b.el);
+    return r.map(function (el) { return { el: el, haut: el.getBoundingClientRect().top }; });
+  }
+  function remettreLecture(reperes) {
+    var i, ecart;
+    for (i = 0; i < reperes.length; i++) {
+      if (fil.contains(reperes[i].el)) {
+        ecart = reperes[i].el.getBoundingClientRect().top - reperes[i].haut;
+        if (Math.abs(ecart) >= 1) { defiler(defile.scrollTop + ecart); }
+        return;
+      }
+    }
+  }
+
+  defile.addEventListener('touchstart', function () { doigt = true; arreterSuivi(); }, { passive: true });
+  function lacher(e) {
+    doigt = e.touches.length > 0;
+    if (!doigt && !suit && loin && basMax() - defile.scrollTop < 8) { reglerSuivi(true); }
+  }
+  defile.addEventListener('touchend', lacher, { passive: true });
+  defile.addEventListener('touchcancel', lacher, { passive: true });
+  defile.addEventListener('mousedown', arreterSuivi);
+  defile.addEventListener('wheel', function (e) { if (e.deltaY < 0) { arreterSuivi(); } }, { passive: true });
+  defile.addEventListener('scroll', function () {
+    var haut = defile.scrollTop, reste = basMax() - haut, descend = haut > dernierHaut, monte = haut < dernierHaut - 2;
+    dernierHaut = haut;
+    if (suit) { if (monte && reste > 12) { reglerSuivi(false); } return; }
+    if (reste > 12) { loin = true; }
+    else if (loin && !doigt && descend && reste < 8) { reglerSuivi(true); }
+  }, { passive: true });
+  revenir.addEventListener('click', function () {
+    defile.style.overflowY = 'hidden';     /* arrête l'élan d'un défilement lancé au doigt */
+    reglerSuivi(true);
+    defile.style.overflowY = '';
+  });
+
+  /* ===== Le texte =====
+     tours : ce qui est définitif. essais : ce qui peut encore changer.
+     blocs : les morceaux d'écran, dans le même ordre (tours puis essais).
+     Un bout de texte = { v: voix donnée par le service (ou null), t: texte }. */
+  var tours = [], provisoires = [], blocs = [], rendu = null, plusieurs = false;
+  var session = 0, numeros = {}, dernierNumero = 0, fusions = {};
+
+  function cle(v) { return v === null || v === undefined || v === '' ? '' : session + ':' + v; }
+  function vraieVoix(c) { while (fusions[c]) { c = fusions[c]; } return c; }
+  function numeroDe(c) {
+    c = vraieVoix(c);
+    if (!c) { return 0; }
+    if (!numeros[c]) { numeros[c] = ++dernierNumero; }
+    return numeros[c];
+  }
+
+  /* ===== Une phrase par ligne =====
+     On va à la ligne entre deux mots quand le premier finit une phrase et que le suivant est déjà là. */
+  var TITRE = /^(?:M|MM|Mr|Mrs|Mme|Mmes|Mlle|Mlles|Dr|Drs|Pr|Me|Mgr|St|Ste|mr|mme|mlle|dr|cf)$/;
+  var DEBUT = /^(?:Je|J|Tu|Il|Ils|Elle|Elles|On|Nous|Vous|C|Ce|Cet|Cette|Ça|Et|Mais|Donc|Alors|Oui|Non|Merci|Bon|Est)$/;
+  function finPhrase(avant, apres) {
+    var m = /([.!?…]+)[\s"»”’')\]]*$/.exec(avant), mot, suivant, minuscule;
+    if (!m || !/[0-9A-Za-zÀ-ÿŒœ]/.test(apres)) { return false; }
+    if (/[!?]/.test(m[1])) { return true; }
+    minuscule = /^[^0-9A-Za-zÀ-ÿŒœ]*[a-zß-öø-ÿœ]/.test(apres);
+    if (m[1] !== '.') { return !minuscule; }                                  /* points de suspension */
+    mot = avant.slice(0, m.index).replace(/^.*['’"“«(\u00a0]/, '');
+    if (TITRE.test(mot)) { return false; }                                    /* M. Dupont */
+    if (/^etc$/i.test(mot)) { return !minuscule; }
+    if (/\d$/.test(mot) && /^\d/.test(apres)) { return false; }               /* 3. 5 */
+    if (/^[a-z]$/.test(mot)) { return !minuscule && !/^\d/.test(apres); }     /* p. 12 */
+    if (/^(?:[A-Za-zÀ-ÿ]\.-?)*[A-ZÀ-Þ]$/.test(mot)) {                         /* J. Martin, la S.N.C.F. annonce ; mais « Voie B. Il arrive » */
+      suivant = apres.replace(/^[^A-Za-zÀ-ÿ]+/, '').replace(/[^A-Za-zÀ-ÿ].*$/, '');
+      return DEBUT.test(suivant);
+    }
+    return true;
+  }
+  /* Où aller à la ligne dans un tour. Réponse, pour chaque mot : 0 non, 1 nouvelle phrase, 2 phrase trop longue.
+     deja : ce qui est déjà à l'écran. surs : nombre de mots définitifs ; les autres sont un brouillon qui change,
+     on n'y défait aucune ligne, même si le point s'efface un instant. */
+  function couper(mots, deja, surs) {
+    var r = [0], i, j, long = 0, proche;
+    for (i = 1; i < mots.length; i++) {
+      long += mots[i - 1].length + 1;
+      r[i] = 0;
+      /* un tiret de dialogue (« – Oui. ») compte avec le mot qui le suit */
+      if (finPhrase(mots[i - 1], /^[-–—]$/.test(mots[i]) ? mots[i] + (mots[i + 1] || '') : mots[i]) || (deja[i] === 1 && i >= surs)) { r[i] = 1; }
+      else if (deja[i] === 2) { r[i] = 2; }
+      else if (long > 300 || (long > 200 && /[,;:]$/.test(mots[i - 1]))) {    /* sans point : un écran entier, on coupe quand même */
+        proche = false;
+        for (j = i + 1; j < i + 10; j++) { if (deja[j]) { proche = true; } }
+        if (!proche) { r[i] = 2; }
+      }
+      if (r[i]) { long = 0; }
+    }
+    return r;
+  }
+
+  /* ===== Les bruits écrits par le service : [musique], (applaudissements) =====
+     Ce ne sont pas des paroles : on ne les montre pas. On n'enlève que les mots de cette liste, entre crochets ou
+     parenthèses : mieux vaut laisser passer un bruit que perdre une vraie parole. */
+  var BRUITS = ('musique applaudissement rire bruit toux éternuement vent soupir sonnerie klaxon aboiement cri sifflement chant silence ' +
+    'inaudible grésillement brouhaha pleur raclement respiration souffle acclamation huée').split(' ');
+  var NOISES = ('music applause applauding laughter laugh laughing noise cough coughing sigh wind inaudible cheering clapping ' +
+    'chatter singing barking ringing').split(' ');
+  var restes = [];     /* texte définitif qui commence par un crochet pas encore refermé */
+  function estBruit(dedans, ouvert) {
+    var m = dedans.toLowerCase().replace(/^\s+|[\s.…!]+$/g, '').split(/\s+/), tous = BRUITS.concat(NOISES);
+    function nu(x) { return x.replace(/s$/, ''); }
+    if (m.length > 4) { return false; }
+    if (tous.indexOf(nu(m[0])) >= 0 && (m.length === 1 || /^(?:musiques?|applaudissements?|rires|bruits?)$/.test(m[0]) ||
+        /^(?:de|du|des|en|dans|et|d['’].*)$/.test(m[1]))) { return true; }      /* « rires », « musique douce », « cris d'enfants » */
+    if (NOISES.indexOf(nu(m[m.length - 1])) >= 0) { return true; }              /* « soft music » */
+    return ouvert && m.length === 1 && tous.some(function (b) { return b.indexOf(m[0]) === 0; });
+  }
+  function filtrerBruits(definitifs, essais) {
+    var tout = restes.concat(definitifs, essais), combien = restes.length + definitifs.length, texte = '', limite = 0,
+        coupes = [], re = /\[[^\[\]]{0,60}\]|\([^()]{0,60}\)|[\[(][^\[\]()]{0,60}$/g, r = { definitifs: [], essais: [] },
+        m, i, j, k, a, z, p, ferme, avant, dernier, pos = 0, garde, retenu;
+    for (i = 0; i < tout.length; i++) { texte += tout[i].t; if (i < combien) { limite = texte.length; } }
+    restes = [];
+    while ((m = re.exec(texte))) {
+      ferme = /[\])]$/.test(m[0]);
+      if (estBruit(m[0].replace(/[\[\]()]/g, ''), !ferme)) {
+        a = m.index; z = a + m[0].length;
+        if (ferme) {      /* la ponctuation qui suit le bruit : gardée seulement si elle finit une vraie phrase */
+          avant = texte.slice(0, a).replace(/\s+$/, '');
+          dernier = avant || (tours.length && tours[tours.length - 1].t.replace(/\s+$/, '')) || '';
+          p = /^\s*[.,…]+/.exec(texte.slice(z));
+          if (p && /(?:^|[.!?…,])$/.test(dernier)) { z += p[0].length; } else if (p) { a = avant.length; }
+        }
+        coupes.push({ a: a, z: z, attend: a < limite && (z > limite || !ferme) });
+      }
+    }
+    for (i = 0; i < tout.length; i++) {
+      garde = retenu = '';
+      for (j = 0; j < tout[i].t.length; j++, pos++) {
+        for (k = 0; k < coupes.length && !(pos >= coupes[k].a && pos < coupes[k].z); k++) { /* ce signe est-il dans un bruit ? */ }
+        if (k === coupes.length) { garde += tout[i].t.charAt(j); } else if (coupes[k].attend) { retenu += tout[i].t.charAt(j); }
+      }
+      if (i < combien && retenu) { restes.push({ v: tout[i].v, t: retenu }); }
+      if (garde) { (i < combien ? r.definitifs : r.essais).push({ v: tout[i].v, t: garde }); }
+    }
+    return r;
+  }
+
+  /* Ajoute un bout à une liste de tours : à la suite si c'est la même voix, sinon nouveau tour. */
+  function ajouter(liste, voix, texte) {
+    var d = liste.length ? liste[liste.length - 1] : null, suite, long;
+    function phraseFinie() { return finPhrase(propre(d.t).split(' ').pop(), propre(texte).split(' ')[0]); }
+    if (d && d.coupure) { d = null; }
+    if (d) {
+      /* très long discours : rangé en plusieurs tours, entre deux phrases ; à l'écran cela ne se voit pas (classe « suite ») */
+      long = d.t.length > 400 && phraseFinie();
+      suite = vraieVoix(d.v) === vraieVoix(voix) && !long;
+      /* Voix pas encore reconnue au milieu d'une phrase : c'est la même personne qui continue. Sans cela, la ligne sauterait. */
+      if (!suite && (!vraieVoix(voix) || !vraieVoix(d.v)) && !phraseFinie()) {
+        suite = true;
+        if (/\S/.test(texte)) { d.v = vraieVoix(d.v) || voix; }
+      }
+      /* ponctuation, ou fin d'un mot coupé en deux : reste avec le mot */
+      if (/^[\s.,;:!?…»)]*$/.test(texte)) { suite = true; }
+      else if (/[A-Za-zÀ-ÿœŒ]$/.test(d.t) && /^[A-Za-zÀ-ÿœŒ'’]/.test(texte)) { suite = true; }
+      if (suite) {     /* « …riz.Moi » : l'espace oublié entre deux phrases est remis */
+        d.t += (/[a-zß-öø-ÿœ]{2}[.!?…]$/.test(d.t) && /^[A-ZÀ-ÞŒ]/.test(texte) ? ' ' : '') + texte;
+        return;
+      }
+    }
+    if (/\S/.test(texte)) { liste.push({ v: voix, t: texte }); }
+  }
+  function propre(t) {
+    return t.replace(/\s+/g, ' ').replace(/^ | $/g, '').replace(/ ([.,])(?= |$)/g, '$1').replace(/ ([?!:;»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
+  }
+  function lettres(mot) { return mot.toLowerCase().replace(/[.,;:!?…«»()"\s]/g, ''); }
+
+  function nouveauBloc(tour) {
+    var b = { el: document.createElement('div'), mots: [], texte: '', surs: 0, numero: -1 };
+    if (tour.coupure) {
+      b.el.className = 'coupure';
+      b.el.textContent = tour.t;
+      b.fixe = true;
+    } else {
+      b.voix = document.createElement('span');
+      b.voix.className = 'voix';
+      b.ps = [];      /* un paragraphe par phrase */
+      b.el.appendChild(b.voix);
+    }
+    fil.appendChild(b.el);
+    return b;
+  }
+  function enlever(noeud) { noeud.parentNode.removeChild(noeud); }
+  function finCorrection(el) { setTimeout(function () { el.className = ''; }, 1600); }
+
+  /* Ne touche que les mots qui ont changé ; surligne un mot corrigé en arrière. surs : nombre de mots définitifs. */
+  function ecrire(b, texte, surs) {
+    var nouveaux, anciens = b.mots, a = 0, z = 0, i, j, k, m, deja = [], avant = [], apres = [], ajoutes = [], change, sauts;
+    if (texte === b.texte && surs === b.surs) { return; }
+    nouveaux = texte.split(' ');
+    while (a < anciens.length && a < nouveaux.length && anciens[a].t === nouveaux[a]) { a++; }
+    while (z < anciens.length - a && z < nouveaux.length - a &&
+           anciens[anciens.length - 1 - z].t === nouveaux[nouveaux.length - 1 - z]) { z++; }
+    for (i = a; i < nouveaux.length - z; i++) { apres.push(lettres(nouveaux[i])); }
+    for (i = a; i < anciens.length - z; i++) {
+      m = anciens[i];
+      avant.push(lettres(m.t));
+      if (m.saut) {     /* la ligne commençait par ce mot : elle commence maintenant par son remplaçant */
+        j = anciens.length === nouveaux.length ? i - a : -1;
+        for (k = 0; j < 0 && k < apres.length; k++) { if (apres[k] && apres[k] === lettres(m.t)) { j = k; } }
+        if (j >= 0) { deja[a + j] = m.saut; }
+      }
+      enlever(m.el); enlever(m.espace);
+    }
+    change = z >= 3 && avant.length && avant.length <= 3 && apres.length && apres.length <= 3 && avant.join(' ') !== apres.join(' ');
+    for (i = a; i < nouveaux.length - z; i++) {
+      m = { t: nouveaux[i], el: document.createElement('span'), espace: document.createTextNode(' '), saut: 0 };
+      m.el.textContent = m.t;
+      if (change) { m.el.className = 'corrige'; finCorrection(m.el); }
+      ajoutes.push(m);
+    }
+    b.mots = anciens.slice(0, a).concat(ajoutes, z ? anciens.slice(anciens.length - z) : []);
+    for (i = 0; i < b.mots.length; i++) { if (b.mots[i].saut) { deja[i] = b.mots[i].saut; } }
+    sauts = couper(nouveaux, deja, surs);
+    for (i = 0; i < b.mots.length; i++) { b.mots[i].saut = sauts[i]; }
+    b.texte = texte; b.surs = surs;
+    placer(b);
+  }
+  /* Met chaque mot dans le paragraphe de sa phrase, sans toucher à ceux qui y sont déjà. */
+  function placer(b) {
+    var n = 0, p = null, ici = null, i, m;
+    for (i = 0; i < b.mots.length; i++) {
+      m = b.mots[i];
+      if (!i || m.saut) {
+        p = b.ps[n] || (b.ps[n] = b.el.appendChild(document.createElement('p')));
+        n++; ici = p.firstChild;
+      }
+      if (ici === m.el) { ici = m.espace.nextSibling; } else { p.insertBefore(m.el, ici); p.insertBefore(m.espace, ici); }
+    }
+    while (b.ps.length > n) { enlever(b.ps.pop()); }
+  }
+  /* Tour terminé : mêmes lignes, mais un seul texte par phrase (moins de travail pour le vieux téléphone). */
+  function figer(b) {
+    b.ps.forEach(function (p) { p.textContent = p.textContent; });
+    b.mots = []; b.fixe = true;
+  }
+  function etiqueter(b, tour, precedent, actuel) {
+    var n = numeroDe(tour.v), avant = precedent && !precedent.coupure ? vraieVoix(precedent.v) : null,
+        lien = avant === null ? '' : avant === vraieVoix(tour.v) ? ' suite' : !avant || !n ? ' proche' : '',
+        classe = 'tour v' + (n ? (n - 1) % 8 + 1 : 0) + lien + (actuel ? ' actuel' : '');
+    if (b.el.className !== classe) { b.el.className = classe; }
+    if (b.numero !== n) {
+      b.numero = n;
+      b.voix.textContent = n || '?';
+      b.voix.setAttribute('aria-label', n ? 'Voix ' + n : 'Voix inconnue');
+    }
+  }
+
+  function rendre(tout) {
+    var debut = Math.max(0, tours.length - 1), voulus = [], lecture, i, t, b, n, surs = 0;
+    clearTimeout(rendu); rendu = null;
+    lecture = repererLecture();
+    if (tours.length) {
+      t = tours[debut];
+      voulus.push({ v: t.v, t: t.t, coupure: t.coupure });
+      if (!t.coupure) { surs = propre(t.t).split(' ').length; }
+    }
+    for (i = 0; i < provisoires.length; i++) { ajouter(voulus, provisoires[i].v, provisoires[i].t); }
+    n = debut + voulus.length;
+    if (n && $('debut')) { enlever($('debut')); }
+    if (!plusieurs) { compterVoix(voulus); }
+    while (blocs.length > n) { enlever(blocs.pop().el); }
+    /* Les tours terminés : une seule fois. */
+    for (i = 0; i < debut; i++) {
+      b = blocs[i];
+      if (!b) { b = blocs[i] = nouveauBloc(tours[i]); }
+      if (!b.fixe) { ecrire(b, propre(tours[i].t), Infinity); figer(b); }
+      else if (!tout && b.numero !== -1 && b.el.className.indexOf('actuel') < 0) { continue; }
+      if (!tours[i].coupure) { etiqueter(b, tours[i], tours[i - 1], false); }
+    }
+    for (i = 0; i < voulus.length; i++) {
+      b = blocs[debut + i];
+      if (b && !b.ps !== !!voulus[i].coupure) { while (blocs.length > debut + i) { enlever(blocs.pop().el); } b = null; }
+      if (!b) { b = nouveauBloc(voulus[i]); blocs.push(b); }
+      if (voulus[i].coupure) { continue; }
+      if (b.fixe) { b.ps.forEach(enlever); b.ps = []; b.texte = ''; b.fixe = false; }
+      ecrire(b, propre(voulus[i].t), i ? 0 : surs);
+      etiqueter(b, voulus[i], i ? voulus[i - 1] : tours[debut - 1], i === voulus.length - 1);
+    }
+    if (suit && tours.length > TOURS_GARDES) {     /* jamais pendant une pause : la personne est peut-être en train de les lire */
+      n = fil.offsetHeight;
+      while (tours.length > TOURS_GARDES) { enlever(blocs.shift().el); tours.shift(); }
+      ancienBas -= n - fil.offsetHeight;
+    }
+    remettreLecture(lecture);
+    suivre(true);
+  }
+  /* Couleurs et numéros n'apparaissent que si une deuxième voix parle. */
+  function compterVoix(voulus) {
+    var vus = {}, combien = 0;
+    tours.concat(voulus).forEach(function (t) {
+      var n = t.coupure ? 0 : numeroDe(t.v);
+      if (n && !vus[n]) { vus[n] = true; combien++; }
+    });
+    plusieurs = combien > 1;
+    fil.className = plusieurs ? '' : 'une-voix';
+  }
+  function bientotRendre() { if (rendu === null) { rendu = setTimeout(rendre, 80); } }
+
+  /* Appelé par les services : ce qui devient définitif, puis ce qui est encore provisoire. */
+  var dernierBrouillon = '';
+  function recevoirTexte(definitifs, essais) {
+    var i, mot = false, brouillon = '', sansBruit = filtrerBruits(definitifs, essais);
+    definitifs = sansBruit.definitifs; essais = sansBruit.essais;
+    for (i = 0; i < definitifs.length; i++) {
+      ajouter(tours, cle(definitifs[i].v), definitifs[i].t);
+      if (/\S/.test(definitifs[i].t)) { mot = true; }
+    }
+    provisoires = [];
+    for (i = 0; i < essais.length; i++) {
+      provisoires.push({ v: cle(essais[i].v), t: essais[i].t });
+      brouillon += essais[i].t;
+    }
+    /* ElevenLabs répète son brouillon pendant les silences : ce n'est pas un mot de plus. */
+    if (/\S/.test(brouillon) && brouillon !== dernierBrouillon) { mot = true; }
+    dernierBrouillon = brouillon;
+    if (mot) {
+      motEntendu();
+      /* Les premiers mots prennent la place du message ; montré en pleine conversation, il reste au moins 4 secondes, le temps d'être lu. */
+      if (carteVisible && maintenant() > carteJusque) { montrerCarte(false); }
+    }
+    bientotRendre();
+  }
+  /* Le service s'aperçoit que deux voix n'en font qu'une. */
+  function fusionner(de, vers) {
+    de = vraieVoix(cle(de)); vers = vraieVoix(cle(vers));
+    if (!de || !vers || de === vers) { return; }
+    if (!numeros[vers] && numeros[de]) { numeros[vers] = numeros[de]; }
+    fusions[de] = vers;
+    plusieurs = false;
+    rendre(true);
+  }
+  function figerProvisoires() {
+    for (var i = 0; i < provisoires.length; i++) { ajouter(tours, provisoires[i].v, provisoires[i].t); }
+    provisoires = []; dernierBrouillon = '';
+  }
+  /* Nouvelle connexion : le service ne reconnaît plus les voix d'avant, les numéros repartent. */
+  function nouvelleSession(coupure) {
+    var parle = plusieurs, d;
+    if (coupure) {
+      figerProvisoires();
+      d = tours[tours.length - 1];
+      if (!d || !d.coupure) {
+        tours.push({ coupure: true, t: 'Passage manquant.' + (parle ? ' Les voix repartent à\u00a01.' : '') });
+      }
+      rendre();
+    }
+    session++; dernierNumero = 0; restes = [];
+  }
+  function viderTexte() {
+    clearTimeout(rendu); rendu = null;
+    fil.innerHTML = '';
+    tours = []; provisoires = []; blocs = []; numeros = {}; fusions = {}; dernierNumero = 0;
+    ancienBas = 0; decalage = 0; restes = [];
+    plusieurs = false; dernierBrouillon = '';
+    fil.className = 'une-voix';
+  }
+  function ecrireDebut() {     /* avant les premiers mots */
+    var debut = document.createElement('div');
+    debut.id = 'debut';
+    ['Posez le téléphone entre vous.', 'L’app n’enregistre rien.'].forEach(function (t) {
+      var p = document.createElement('p');
+      p.textContent = t;
+      debut.appendChild(p);
+    });
+    fil.appendChild(debut);
+  }
+
+  /* Le message à montrer à la personne en face : un petit bouton l'affiche ; les premiers mots ou un toucher le retirent. */
+  var carteVisible = false, carteJusque = 0;
+  function montrerCarte(oui) {
+    carteVisible = oui;
+    carteJusque = oui && blocs.length ? maintenant() + 4000 : 0;
+    $('carte').hidden = !oui;
+    $('montrer-1').textContent = oui ? 'Voir' : 'Parlez';
+    $('montrer-2').textContent = oui ? 'le texte' : 'ici';
+    if (!oui) { suivre(false); }
+  }
+  $('carte').addEventListener('click', function () { montrerCarte(false); });
+  $('montrer').addEventListener('click', function () { montrerCarte(!carteVisible); });
+
+  /* <reechantillonnage> (ce repère sert aux essais)
+     Le téléphone capte à 44 100 ou 48 000 mesures par seconde, les services en veulent 16 000.
+     On ne peut pas en jeter deux sur trois : les sons aigus se transformeraient en faux sons graves.
+     Un filtre (64 coefficients) enlève d'abord ce qui dépasse 7 200 Hz, puis calcule chaque
+     mesure au bon instant, même quand le rapport n'est pas un nombre rond (44 100). */
+  function creerReechantillonneur(entree, sortie) {
+    var a = entree, b = sortie, r, N = 64, i, k, d, w, s;
+    while (b) { r = a % b; a = b; b = r; }
+    var L = sortie / a, M = entree / a;
+    var fc = 0.45 * Math.min(entree, sortie) / entree;
+    var c = new Float32Array(L * N);
+    for (i = 0; i < L; i++) {
+      s = 0;
+      for (k = 0; k < N; k++) {
+        d = k + i / L - N / 2;
+        w = 0.54 + 0.46 * Math.cos(2 * Math.PI * d / N);
+        c[i * N + k] = w * (d === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * d) / (Math.PI * d));
+        s += c[i * N + k];
+      }
+      for (k = 0; k < N; k++) { c[i * N + k] /= s; }
+    }
+    var tampon = new Float32Array(N), pos = N, phase = 0;
+    return function (bloc) {
+      var n = bloc.length, j, q, somme, base, garde, fait = 0;
+      if (tampon.length !== N + n) { garde = tampon.subarray(0, N); tampon = new Float32Array(N + n); tampon.set(garde); }
+      tampon.set(bloc, N);
+      var resultat = new Int16Array(Math.ceil(n * L / M) + 1);
+      while (pos < N + n) {
+        somme = 0; base = phase * N;
+        for (j = 0, q = pos; j < N; j++, q--) { somme += tampon[q] * c[base + j]; }
+        resultat[fait++] = Math.max(-32768, Math.min(32767, Math.round(somme * 32767)));
+        phase += M;
+        pos += Math.floor(phase / L);
+        phase %= L;
+      }
+      pos -= n;
+      for (j = 0; j < N; j++) { tampon[j] = tampon[n + j]; }   /* la fin sert de début au bloc suivant */
+      return resultat.subarray(0, fait);
+    };
+  }
+  /* </reechantillonnage> */
+
+  /* ===== Le micro ===== */
+  var contexte = null, flux = null, source = null, coupeBas = null, noeud = null, dernierSon = 0, muetDepuis = 0;
+  var convertir = null, frequenceLue = 0, morceau = new Int16Array(MORCEAU), rempli = 0;
+
+  function preparerContexte() {
+    /* Doit se passer dans le toucher du bouton, sinon iOS laisse le son endormi. */
+    contexte = new Contexte();
+    if (contexte.resume) { contexte.resume(); }
+  }
+  function brancherMicro(f) {
+    var piste = f.getAudioTracks()[0];
+    flux = f;
+    convertir = null; rempli = 0; muetDepuis = 0;
+    if (contexte.state !== 'running' && contexte.resume) { contexte.resume(); }
+    source = contexte.createMediaStreamSource(f);
+    /* Coupe-bas doux : 50 Hz nettement affaibli, 200 Hz et plus presque intacts. */
+    coupeBas = contexte.createBiquadFilter();
+    coupeBas.type = 'highpass';
+    coupeBas.frequency.value = GRAVE;
+    coupeBas.Q.value = -3;                  /* en décibels : pente régulière, sans bosse */
+    noeud = contexte.createScriptProcessor(4096, 1, 1);
+    noeud.onaudioprocess = function (e) {
+      var t = e.inputBuffer, s, i;
+      if (mode !== 'ecoute') { return; }
+      dernierSon = maintenant();
+      if (!convertir || t.sampleRate !== frequenceLue) {    /* la fréquence réelle, lue et non supposée */
+        frequenceLue = t.sampleRate;
+        convertir = creerReechantillonneur(frequenceLue, FREQUENCE);
+      }
+      s = convertir(t.getChannelData(0));
+      for (i = 0; i < s.length; i++) {
+        morceau[rempli++] = s[i];
+        if (rempli === MORCEAU) { envoyerSon(morceau); morceau = new Int16Array(MORCEAU); rempli = 0; }
+      }
+    };
+    source.connect(coupeBas);
+    coupeBas.connect(noeud);
+    noeud.connect(contexte.destination);    /* obligatoire pour que le son circule ; rien ne sort du haut-parleur */
+    if (piste) { piste.onended = function () { if (mode === 'ecoute' && flux === f) { interrompre(); } }; }
+    dernierSon = maintenant();
+  }
+  function couperMicro() {
+    if (noeud) { noeud.onaudioprocess = null; try { noeud.disconnect(); coupeBas.disconnect(); source.disconnect(); } catch (e) { /* déjà coupé */ } }
+    if (flux) { flux.getTracks().forEach(function (p) { p.onended = null; p.stop(); }); }
+    if (contexte && contexte.close) { try { contexte.close(); } catch (e2) { /* déjà fermé */ } }
+    noeud = coupeBas = source = flux = contexte = null;
+  }
+
+  /* ===== Les deux services =====
+     Chacun reçoit (clé, suite) et rend { envoyer, fermer, veiller }.
+     suite.pret() : il écoute ; suite.vie() : il a répondu quelque chose ;
+     suite.perdu() : connexion tombée, on réessaiera ; suite.refus(raison) : inutile de réessayer. */
+
+  function enBase64(son) {
+    return btoa(String.fromCharCode.apply(null, new Uint8Array(son.buffer, son.byteOffset, son.byteLength)));
+  }
+
+  /* Sur le Mac seulement : la réponse exacte du service, montrée à côté du téléphone, sans la clé ni le jeton. */
+  function detailler(nom, laCle, reponse) {
+    if (!surMac || window.parent === window) { return; }
+    window.parent.postMessage({ detail: nom + ' : ' + String(reponse).split(laCle).join('(clé)').replace(/sutkn_[\w-]+/g, '(jeton)').slice(0, 500) }, location.origin);
+  }
+
+  /* --- ElevenLabs, Scribe v3 Live ---
+     https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime
+     https://elevenlabs.io/docs/eleven-api/guides/how-to/speech-to-text/realtime/diarization
+     La documentation interdit d'ajouter filter_background_audio quand on sépare les voix (diarize). */
+  function ouvrirElevenLabs(laCle, suite) {
+    var ws = null, fini = false, attente = [], partiel = [], vus = {};
+    var REFUS = { auth_error: 'cle', unaccepted_terms: 'service', quota_exceeded: 'credit', invalid_request: 'service', input_error: 'service', chunk_size_exceeded: 'service' };
+
+    function finir(quoi, raison) {
+      if (fini) { return; }
+      fini = true;
+      fermer();
+      suite[quoi](raison);
+    }
+    function fermer() {
+      fini = true;
+      if (ws) { ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null; try { ws.close(); } catch (e) { /* déjà fermée */ } ws = null; }
+    }
+
+    /* Les mots du service → bouts de texte avec leur voix. */
+    function bouts(mots, texte, definitif) {
+      var r = [], i, j, m, v, t, espaces = false, avant = null;
+      mots = mots || [];
+      if (!mots.length) { return texte ? [{ v: null, t: ' ' + texte }] : []; }
+      for (i = 0; i < mots.length; i++) { if (mots[i].type === 'spacing') { espaces = true; } }
+      for (i = 0; i < mots.length; i++) {
+        m = mots[i];
+        v = m.speaker_id || null;
+        if (m.type !== 'spacing') {
+          if (!v && !definitif) { v = avant; }     /* brouillon : en attendant, on suppose la même voix */
+          if (!v && definitif && avant) {          /* définitif : seulement si la même voix encadre le mot */
+            for (j = i + 1; j < mots.length && !mots[j].speaker_id; j++) { /* cherche la voix suivante */ }
+            if (j < mots.length && mots[j].speaker_id === avant) { v = avant; }
+          }
+          avant = v;
+        } else { v = avant; }
+        t = m.text || '';
+        if (m.type === 'audio_event') { t = ''; }     /* le service dit lui-même que c'est un bruit, pas un mot */
+        r.push({ v: v, t: (i === 0 || !espaces ? ' ' : '') + t });
+      }
+      return r;
+    }
+    /* Phrase sûre, voix pas encore confirmées : chaque mot garde la voix qu'il avait dans le brouillon, pour que rien ne bouge. */
+    function garderVoix(texte) {
+      var anciens = [], mots = texte.split(/\s+/).filter(Boolean), a = 0, z = 0, colle = false;
+      partiel.forEach(function (b) {
+        b.t.split(/(\s+)/).forEach(function (x) {
+          if (!/\S/.test(x)) { if (x) { colle = false; } return; }
+          if (colle) { anciens[anciens.length - 1].t += x; } else { anciens.push({ v: b.v, t: x }); }
+          colle = true;
+        });
+      });
+      if (!anciens.length) { return bouts(null, texte, false); }
+      function pareil(i, j) { return lettres(anciens[i].t) === lettres(mots[j]); }
+      while (a < anciens.length && a < mots.length && pareil(a, a)) { a++; }
+      while (z < anciens.length - a && z < mots.length - a && pareil(anciens.length - 1 - z, mots.length - 1 - z)) { z++; }
+      return mots.map(function (t, i) {
+        var j = i >= mots.length - z ? i + anciens.length - mots.length
+          : Math.min(i, Math.max(0, anciens.length - z - 1));
+        return { v: anciens[j].v, t: ' ' + t };
+      });
+    }
+    function publier(definitifs) {
+      var essais = [], i;
+      for (i = 0; i < attente.length; i++) { essais = essais.concat(attente[i].bouts); }
+      suite.texte(definitifs, essais.concat(partiel));
+    }
+    function avancer() {     /* les phrases deviennent définitives dans l'ordre, une fois les voix reconnues */
+      var d = [];
+      while (attente.length && (attente[0].complet || attente.length > 8)) { d = d.concat(attente.shift().bouts); }
+      publier(d);
+    }
+    function recevoir(e) {
+      var d, i;
+      if (fini) { return; }
+      try { d = JSON.parse(e.data); } catch (x) { return; }
+      suite.vie();
+      switch (d.message_type) {
+      case 'session_started': suite.pret(); break;
+      case 'partial_transcript':
+        partiel = bouts(d.words, d.text, false);
+        publier([]);
+        break;
+      case 'committed_transcript':
+        /* Le texte est sûr, les voix confirmées arrivent juste après (diarized_transcript). */
+        if (!vus[d.segment_index]) { attente.push({ n: d.segment_index, complet: false, bouts: garderVoix(d.text || '') }); }
+        partiel = [];
+        publier([]);
+        break;
+      case 'diarized_transcript':
+        if (vus[d.segment_index]) { break; }
+        vus[d.segment_index] = true;
+        for (i = 0; i < attente.length && attente[i].n !== d.segment_index; i++) { /* cherche la phrase */ }
+        if (i === attente.length) { attente.push({ n: d.segment_index }); partiel = []; }
+        attente[i].bouts = bouts(d.words, d.text, true);
+        attente[i].complet = true;
+        avancer();
+        break;
+      case 'speakers_merged': suite.fusion(d.from_speaker_id, d.to_speaker_id); break;
+      default:
+        if (d.error || REFUS[d.message_type]) { detailler('ElevenLabs', laCle, e.data); }
+        if (REFUS[d.message_type]) { finir('refus', REFUS[d.message_type]); }
+        else if (d.error && d.message_type !== 'commit_throttled') { finir('perdu'); }
+      }
+    }
+    function connecter(jeton) {
+      try {
+        ws = new WebSocket('wss://api.elevenlabs.io/v1/speech-to-text/realtime?model_id=scribe_v3_live' +
+          '&token=' + encodeURIComponent(jeton) + '&language_code=fr&audio_format=pcm_16000' +
+          '&commit_strategy=vad&diarize=true&keepalive_interval_ms=3000');
+      } catch (e) { finir('perdu'); return; }
+      ws.onmessage = recevoir;
+      ws.onerror = ws.onclose = function () { finir('perdu'); };
+    }
+
+    /* La clé ne sert qu'à demander un jeton (un laissez-passer à usage unique). */
+    fetch('https://api.elevenlabs.io/v1/single-use-token/realtime_scribe', { method: 'POST', headers: { 'xi-api-key': laCle } })
+      .then(function (r) {
+        return r.text().then(function (t) {
+          var d = null;
+          if (fini) { return; }
+          try { d = JSON.parse(t); } catch (x) { /* réponse illisible */ }
+          if (r.ok && d && d.token) { connecter(d.token); return; }
+          detailler('ElevenLabs', laCle, 'demande de jeton, ' + r.status + ' ' + t);
+          if (r.status === 402 || /quota_exceeded|insufficient_credits/.test(t)) { finir('refus', 'credit'); }
+          else if (r.status === 401 || r.status === 403 || /invalid_api_key/.test(t)) { finir('refus', 'cle'); }
+          else if (r.status >= 400 && r.status < 500 && r.status !== 408 && r.status !== 429) { finir('refus', 'service'); }
+          else { finir('perdu'); }
+        });
+      })
+      ['catch'](function () { finir('perdu'); });
+
+    return {
+      patience: 15000,
+      envoyer: function (son) {
+        ws.send(JSON.stringify({ message_type: 'input_audio_chunk', audio_base_64: enBase64(son), commit: false, sample_rate: FREQUENCE }));
+        return ws.bufferedAmount;
+      },
+      veiller: function () { /* le service envoie lui-même un signe de vie toutes les 3 s (keepalive_interval_ms) */ },
+      fermer: fermer
+    };
+  }
+
+  /* --- Soniox, stt-rt-v6 ---
+     https://docs.soniox.com/stt/api-reference/websocket-api
+     Pas de enable_endpoint_detection : la documentation dit qu'il dégrade la séparation des voix. */
+  function ouvrirSoniox(laCle, suite) {
+    var ws, fini = false, signal = 0, dernierSignal = 0;
+    function fermer(poli) {
+      fini = true;
+      if (!ws) { return; }
+      ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+      try { if (poli && ws.readyState === 1) { ws.send(''); } ws.close(); } catch (e) { /* déjà fermée */ }
+      ws = null;
+    }
+    function finir(quoi, raison) {
+      if (fini) { return; }
+      fermer(false);
+      suite[quoi](raison);
+    }
+    function demanderSigne() { dernierSignal = maintenant(); ws.send(JSON.stringify({ type: 'ping', id: ++signal })); }
+
+    try { ws = new WebSocket('wss://stt-rt.soniox.com/transcribe-websocket', ['soniox-api-key', laCle]); }
+    catch (e) {     /* clé avec un caractère impossible */
+      ws = null;
+      setTimeout(function () { finir('refus', 'cle'); }, 0);
+      return { patience: 10000, envoyer: function () { return 0; }, veiller: function () {}, fermer: fermer };
+    }
+    ws.binaryType = 'arraybuffer';
+    ws.onopen = function () {
+      ws.send(JSON.stringify({
+        model: 'stt-rt-v6', audio_format: 'pcm_s16le', sample_rate: FREQUENCE, num_channels: 1,
+        language_hints: ['fr'], language_hints_strict: true, enable_speaker_diarization: true
+      }));
+      demanderSigne();     /* la réponse (« pong ») arrive quand le service écoute vraiment */
+    };
+    ws.onerror = ws.onclose = function () { finir('perdu'); };
+    ws.onmessage = function (e) {
+      var d, i, j, c, definitifs = [], essais = [];
+      if (fini) { return; }
+      try { d = JSON.parse(e.data); } catch (x) { return; }
+      suite.vie();
+      if (d.error_code) {
+        detailler('Soniox', laCle, e.data);
+        c = d.error_code;
+        if (c === 401 || c === 403) { finir('refus', 'cle'); }
+        else if (c === 402) { finir('refus', 'credit'); }
+        else if (c === 400) { finir('refus', 'service'); }
+        else { finir('perdu'); }
+        return;
+      }
+      if (d.type === 'pong') { suite.pret(); return; }
+      if (d.finished) { finir('perdu'); return; }
+      if (!d.tokens) { return; }
+      for (i = 0; i < d.tokens.length; i++) {
+        j = d.tokens[i];
+        (j.is_final ? definitifs : essais).push({ v: j.speaker || null, t: j.text || '' });
+      }
+      suite.texte(definitifs, essais);
+    };
+    return {
+      patience: 10000,
+      envoyer: function (son) { ws.send(son.buffer); return ws.bufferedAmount; },
+      veiller: function (t) { if (ws && ws.readyState === 1 && t - dernierSignal >= 5000) { demanderSigne(); } },
+      fermer: function () { fermer(true); }
+    };
+  }
+
+    var SERVICES = {
+    e: { nom: 'ElevenLabs', ouvrir: ouvrirElevenLabs },
+    s: { nom: 'Soniox', ouvrir: ouvrirSoniox }
+  };
+
+  /* Ceux qu'on peut utiliser : ceux qui ont une clé. */
+  function possibles() { return ['e', 's'].filter(function (c) { return !!lire(c); }); }
+  function choix() {
+    var c = lire('essai'), p = possibles();
+    return p.indexOf(c) >= 0 ? c : (p[0] || '');
+  }
+  function deuxEssais() { return possibles().length > 1; }
+
+  /* ===== La connexion : ouvrir, surveiller, reprendre ===== */
+  var lien = null, pret = false, numeroLien = 0, echecs = 0, dejaPret = false, trou = false;
+  var attenteSon = [], reprise = null, derniereVie = 0, pretDepuis = 0;
+
+  function envoyerSon(son) {
+    if (!pret) {
+      attenteSon.push(son);
+      if (attenteSon.length > ATTENTE_MAX) { attenteSon.shift(); }
+      return;
+    }
+    try {
+      /* Près de 10 secondes de son coincées dans le téléphone : Internet ne passe plus. */
+      if (lien.envoyer(son) > 400000) { perdu(); }
+    } catch (e) { perdu(); }
+  }
+  function connecter() {
+    var moi = ++numeroLien, s = choix();
+    function pourMoi(f) { return function (a, b) { if (moi === numeroLien && mode === 'ecoute') { f(a, b); } }; }
+    clearTimeout(reprise); reprise = null;
+    pret = false;
+    derniereVie = maintenant();
+    lien = SERVICES[s].ouvrir(lire(s), {
+      pret: pourMoi(connecte),
+      vie: pourMoi(function () { derniereVie = maintenant(); }),
+      texte: pourMoi(recevoirTexte),
+      fusion: pourMoi(fusionner),
+      perdu: pourMoi(perdu),
+      refus: pourMoi(refuse)
+    });
+  }
+  function connecte() {
+    var garde = attenteSon, i, moi = numeroLien;
+    if (pret) { return; }
+    nouvelleSession(trou);
+    pret = true; dejaPret = true; trou = false;
+    pretDepuis = dernierMot = maintenant();
+    attenteSon = [];
+    alerter('');
+    for (i = 0; i < garde.length && pret && moi === numeroLien; i++) { envoyerSon(garde[i]); }
+  }
+  function perdu() {
+    if (mode !== 'ecoute') { return; }
+    numeroLien++;
+    if (lien) { lien.fermer(); lien = null; }
+    if (pret) { trou = true; }
+    pret = false;
+    alerter(navigator.onLine === false ? 'Pas d’Internet.'
+      : (echecs >= 3 && !dejaPret ? SERVICES[choix()].nom + ' ne répond pas.' + (deuxEssais() ? ' Arrêtez, puis touchez « ' + autre() + ' ».' : '')
+      : 'Coupure, ça revient…'));
+    clearTimeout(reprise);
+    reprise = setTimeout(connecter, DELAIS[Math.min(echecs, DELAIS.length - 1)]);
+    echecs++;
+  }
+  function autre() { var p = possibles(); return SERVICES[p[(p.indexOf(choix()) + 1) % p.length]].nom; }
+  function refuse(raison) {
+    var nom = SERVICES[choix()].nom;
+    terminer({ cle: nom + ' refuse la clé.', credit: 'Crédit ' + nom + ' épuisé.', service: nom + ' refuse la connexion.', micro: 'Micro bloqué. Recommencez, puis « Autoriser ».' }[raison] +
+      (deuxEssais() && raison !== 'micro' ? ' Touchez « ' + autre() + ' ».' : ''));
+  }
+  window.addEventListener('offline', function () { if (mode === 'ecoute' && (pret || lien)) { perdu(); } });
+  window.addEventListener('online', function () { if (mode === 'ecoute' && reprise) { connecter(); } });
+
+  /* ===== Surveillance, une fois par seconde ===== */
+  var ronde = null, derniereRonde = 0, dernierMot = 0, silence = false;
+
+  function motEntendu() {
+    dernierMot = maintenant();
+    if (silence) { alerter(''); }
+  }
+  function veiller() {
+    var t = maintenant(), ecart = t - derniereRonde, piste = flux && flux.getAudioTracks()[0];
+    derniereRonde = t;
+    /* Le téléphone a dormi (écran éteint, appel), ou le micro ne donne plus rien. */
+    if (ecart > 5000 || t - dernierSon > 4000) { interrompre(); return; }
+    if (piste && piste.muted) { muetDepuis = muetDepuis || t; if (t - muetDepuis > 2000) { interrompre(); return; } }
+    else { muetDepuis = 0; }
+    if (t - dernierMot > OUBLI) { terminer('Arrêté après 10 minutes de silence.'); return; }
+    if (lien) {
+      if (t - derniereVie > lien.patience) { perdu(); return; }
+      lien.veiller(t);
+    }
+    if (pret) {
+      if (echecs && t - pretDepuis > 10000) { echecs = 0; }
+      if (!silence && t - dernierMot > SILENCE) {
+        alerter('Rapprochez le téléphone.');
+        silence = true;
+      }
+    }
+  }
+
+  /* ===== Écrans et messages ===== */
+  function montrerEtat() {
+    etat.hidden = !suit || !message.hidden;
+    $('etat-mot').textContent = pret ? 'En direct' : 'Connexion…';
+  }
+  function alerter(phrase) {
+    silence = false;
+    message.textContent = propre(phrase);
+    message.hidden = !phrase;
+    montrerEtat();
+    suivre(true);
+  }
+  function montrerEssais() {
+    var deux = deuxEssais(), c = choix();
+    Array.prototype.forEach.call(document.querySelectorAll('.essais'), function (groupe) {
+      groupe.hidden = !deux;
+      groupe.innerHTML = '';
+      possibles().forEach(function (s) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = SERVICES[s].nom;
+        b.setAttribute('aria-pressed', String(s === c));
+        b.addEventListener('click', function () { ranger('essai', s); montrerEssais(); });
+        groupe.appendChild(b);
+      });
+    });
+  }
+  function montrerAccueil(phrase) {
+    var sansCle = !choix();
+    mode = 'accueil';
+    if (!microPossible) { phrase = 'Ouvrez ce lien dans Safari.'; }
+    else if (sansCle && navigator.standalone) { phrase = 'Ouvrez l’app dans Safari, pas par cette icône.'; }
+    else if (sansCle && surMac) { phrase = 'Il manque une clé.'; }
+    else if (sansCle) { phrase = 'Il manque le lien de préparation.'; }
+    accueil.className = 'ecran' + (phrase ? ' refus' : '') + (sansCle || !microPossible ? ' sans-bouton' : '');
+    $('consigne').textContent = propre(phrase || '');
+    $('consigne').hidden = !phrase;
+    $('ajouter-cle').hidden = !(sansCle && surMac);
+    direct.hidden = true; accueil.hidden = false;
+    montrerEssais();
+  }
+  function afficherBarre(enEcoute) {
+    $('barre').hidden = !enEcoute;
+    $('repos').hidden = enEcoute;
+  }
+
+  /* ===== Démarrer, arrêter ===== */
+  var tentative = 0, verrou = null;
+
+  function demarrer() {
+    var moi = ++tentative;
+    if (mode === 'ecoute') { return; }
+    if (!choix() || !microPossible) { montrerAccueil(''); return; }
+    mode = 'ecoute';
+    viderTexte();     /* le texte de la fois d'avant disparaît ici */
+    lien = null; pret = dejaPret = trou = silence = false; echecs = 0; attenteSon = [];
+    accueil.hidden = true; direct.hidden = false;
+    afficherBarre(true);
+    message.hidden = true;
+    ecrireDebut();
+    montrerCarte(false);
+    reglerSuivi(true);
+    preparerContexte();
+    garderAllume();
+    navigator.mediaDevices.getUserMedia({ audio: MICRO, video: false }).then(function (f) {
+      if (moi !== tentative || mode !== 'ecoute') { f.getTracks().forEach(function (p) { p.stop(); }); return; }
+      brancherMicro(f);
+      derniereRonde = dernierMot = maintenant();
+      ronde = setInterval(veiller, 1000);
+      connecter();
+    })['catch'](function (e) {
+      if (moi !== tentative || mode !== 'ecoute') { return; }
+      terminer(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')
+        ? 'Micro bloqué. Recommencez, puis « Autoriser ».'
+        : 'Micro déjà pris par une autre app.');
+    });
+  }
+  /* Coupe tout de suite le micro et la connexion. Le texte reste à l'écran. */
+  function terminer(phrase) {
+    if (mode !== 'ecoute') { return; }
+    mode = 'repos';
+    tentative++; numeroLien++;
+    clearInterval(ronde); clearTimeout(reprise); ronde = reprise = null;
+    couperMicro();
+    if (lien) { lien.fermer(); lien = null; }
+    pret = false; attenteSon = [];
+    if (verrou) { verrou.release(); verrou = null; }
+    montrerCarte(false);
+    figerProvisoires();
+    rendre();
+    if (!tours.length) { montrerAccueil(phrase); return; }
+    afficherBarre(false);
+    montrerEssais();
+    alerter(phrase || '');
+    suivre(false);
+  }
+  function interrompre() { terminer('Écoute arrêtée.'); }
+
+  /* Téléphones récents seulement. Sous iOS 12 rien de sûr n'existe : voir le README (verrouillage automatique). */
+  function garderAllume() {
+    var moi = tentative;
+    if (!navigator.wakeLock) { return; }
+    navigator.wakeLock.request('screen').then(function (v) {
+      if (moi === tentative && mode === 'ecoute') { verrou = v; } else { v.release(); }
+    }, function () { /* refusé : tant pis */ });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('.ecouter'), function (b) {
+    b.addEventListener('click', demarrer);
+  });
+  $('arreter').addEventListener('click', function () { terminer(''); });
+  /* Écran verrouillé, appel, autre application : iOS coupe le micro. On arrête proprement, le message attend le retour. */
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { interrompre(); } });
+  /* Page fermée ou quittée : rien ne reste, même si Safari la remontre avec « Précédent ». */
+  window.addEventListener('pagehide', function () { terminer(''); viderTexte(); montrerAccueil(''); });
+  window.addEventListener('hashchange', function () {
+    terminer('');
+    recevoirLien();
+    if (mode === 'accueil') { montrerAccueil(''); } else { montrerEssais(); }
+  });
+
+  /* ===== Taille et orientation ===== */
+  function tailleDuTexte() {
+    /* On suit la taille de texte déjà choisie dans les réglages de l'iPhone (17 = normale), jamais sous 34. */
+    var essai = document.createElement('span'), t = 17;
+    if (/iPhone|iPod/.test(navigator.userAgent)) {
+      essai.style.font = '-apple-system-body';
+      document.body.appendChild(essai);
+      t = parseFloat(getComputedStyle(essai).fontSize) || 17;
+      document.body.removeChild(essai);
+    }
+    document.documentElement.style.setProperty('--taille', Math.max(34, Math.min(46, t * 2)) + 'px');
+  }
+  function disposer() {
+    app.className = app.clientWidth > app.clientHeight ? 'paysage' : '';
+    if (mode !== 'accueil') { suivre(false); }
+  }
+  window.addEventListener('resize', disposer);
+  document.addEventListener('mousedown', function () { document.body.className = 'souris'; });
+  document.addEventListener('keydown', function () { document.body.className = ''; });
+
+  tailleDuTexte();
+  disposer();
+  recevoirLien();
+  montrerAccueil('');
+}());
+</script>
+</body>
+</html>
