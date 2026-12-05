@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- La page ne peut parler qu'à ElevenLabs, à personne d'autre. « wss: » est écrit en entier : Safari 12 l'exige. -->
 <!-- À changer à chaque dépôt sur GitHub : un téléphone qui a une autre version propose « Mettre à jour » sur l'accueil. -->
-<meta name="capito-version" content="5 décembre 2026, version 2">
+<meta name="capito-version" content="5 décembre 2026, version 3">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
@@ -67,7 +67,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 #accueil .ecouter span span + span { font-size: 34px; margin-top: 6px; letter-spacing: -0.5px; }
 #accueil .ecouter svg { width: 72px; height: 72px; margin: 0 auto 16px; }
 #accueil .mots p { font-size: 26px; line-height: 1.3; font-weight: 600; max-width: 290px; margin: 36px auto 0; }
-#accueil .mots p.discret { font-size: 20px; font-weight: 500; color: var(--passe); margin-top: 12px; }
+#accueil .mots p.discret { font-size: 20px; font-weight: 500; color: var(--passe); margin-top: 44px; }   /* 5 déc. 2026 (demande) : descendu */
 #accueil.refus .ecouter { width: 250px; height: 250px; font-size: 40px; }
 #accueil.refus .ecouter span span + span { font-size: 28px; }
 #accueil.refus .mots { order: -1; margin-bottom: 32px; }
@@ -85,7 +85,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 .paysage #accueil .mots p { font-size: 23px; }
 .paysage #accueil .mots p.discret { font-size: 18px; }
 .paysage #accueil .mots p { margin: 0; }
-.paysage #accueil .mots p.discret { margin-top: 14px; }
+.paysage #accueil .mots p.discret { margin-top: 28px; }
 .paysage #accueil.refus .mots { margin: 0 36px 0 0; width: 290px; }
 
 /* Écran 2 : le texte. */
@@ -145,7 +145,10 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 #fil .coupure { padding: 16px 12px 4px 56px; font-size: 22px; font-weight: 600; font-style: italic; color: var(--passe); }
 /* Une seule voix : ni couleur ni numéro. Leur place reste libre, pour que le texte ne bouge pas quand une deuxième voix arrive. */
 /* 5 déc. 2026 (demande : « exactement comme la maquette ») : la bande de couleur et le numéro sont toujours là, même avec une seule voix. */
-#debut { padding: 0 20px 16px; font-size: 30px; line-height: 1.3; font-weight: 600; color: var(--passe); }
+/* 5 déc. 2026 (demande) : au milieu de l'écran, texte centré, une phrase par ligne (la hauteur est posée par caleDebut). */
+#debut { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0 28px; text-align: center; font-size: 30px; line-height: 1.3; font-weight: 600; color: var(--passe); }
+#debut p { max-width: 300px; }
+#debut p + p { margin-top: 14px; }
 
 #message {
   flex: none; background: var(--alerte); color: #000;
@@ -185,6 +188,12 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   border: 2px solid #8b8173; font-size: 20px; font-weight: 600;
 }
 #arreter:active { background: #eadfcb; }
+/* 5 déc. 2026 (demande) : écoute arrêtée, « Effacer » efface tout le texte et ramène à l'accueil. */
+#effacer { flex: none; height: 56px; padding: 0 14px; margin-left: auto; margin-right: 10px; border-radius: 10px; border: 2px solid #b3261e; color: #b3261e; font-size: 20px; font-weight: 600; background: none; }
+#effacer:active { background: #f6dcd8; }
+#effacer + #arreter { margin-left: 0; }
+.paysage #effacer { margin: auto 0 10px; padding: 0; height: 52px; }
+.paysage #effacer:not([hidden]) + #arreter { margin-top: 0; }
 #arreter i { display: inline-block; width: 14px; height: 14px; background: var(--encre); margin-right: 9px; }
 /* Écoute arrêtée à la main : le même bouton devient « Écouter », en vert. */
 #arreter.reprendre { background: var(--vert); border-color: var(--vert); color: #fff; font-weight: 700; }
@@ -226,7 +235,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     <button type="button" class="ecouter"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="8.5" y="2" width="7" height="12" rx="3.5" fill="#fff" stroke="none"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span><span>Écouter</span><span>et transcrire</span></span></button>
     <div class="mots">
       <p id="consigne" role="alert" hidden></p>
-      <p class="discret">Aucun son n’est enregistré par l’app.</p>
+      <p class="discret">Aucun son n’est enregistré.</p>
       <div id="maj" hidden>
         <h2>Nouvelle version</h2>
         <p>Une nouvelle version de l’app est prête.</p>
@@ -253,6 +262,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       <span id="proche" role="alert" hidden>Le téléphone n’entend pas, rapprochez-le.</span>
       <button id="revenir" type="button" hidden><svg viewBox="0 0 18 18" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v13M3 9.5l6 6 6-6"/></svg>Revenir au direct<span id="depuis" hidden></span></button>
       <button id="montrer" type="button"><span id="montrer-1">Parlez</span><span id="montrer-2">ici</span></button>
+      <button id="effacer" type="button" hidden>Effacer</button>
       <button id="arreter" type="button"><i></i>Arrêter</button>
     </div>
     <div id="repos" hidden>
@@ -835,12 +845,18 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   function ecrireDebut() {     /* avant les premiers mots */
     var debut = document.createElement('div');
     debut.id = 'debut';
-    ['Le téléphone écoute. Le texte va s’écrire ici.'].forEach(function (t) {
+    ['Le téléphone écoute.', 'Le texte va s’écrire ici.'].forEach(function (t) {
       var p = document.createElement('p');
       p.textContent = t;
       debut.appendChild(p);
     });
     fil.appendChild(debut);
+    setTimeout(caleDebut, 0);
+  }
+  /* la phrase d'attente occupe toute la zone du texte : elle se trouve ainsi au milieu */
+  function caleDebut() {
+    var d = $('debut'), h = $('defile').clientHeight;
+    if (d && h) { d.style.minHeight = Math.max(0, h - 20) + 'px'; }
   }
 
   /* Le message à montrer à la personne en face : un petit bouton l'affiche ; les premiers mots ou un toucher le retirent. */
@@ -1414,13 +1430,21 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     accueil.hidden = true; direct.hidden = false;
     afficherBarre(true);
     $('arreter').className = 'reprendre';
+    $('effacer').hidden = false;
     $('arreter').innerHTML = '<i></i>Écouter';
     montrerEtat();
   }
   function montrerArreter() {
+    $('effacer').hidden = true;
     $('arreter').className = '';
     $('arreter').innerHTML = '<i></i>Arrêter';
   }
+  $('effacer').addEventListener('click', function () {
+    if (mode === 'ecoute') { return; }
+    $('effacer').hidden = true;
+    viderTexte(); montrerArreter(); montrerAccueil('');
+    dernierCoupDOeil = 0; chercherVersion();   /* l'accueil revient : une nouvelle version s'annonce aussi ici */
+  });
   $('arreter').addEventListener('click', function () {
     if (mode === 'ecoute') { terminer(''); montrerArrete(); return; }
     reprendreMain = true; montrerArreter(); demarrer(); reprendreMain = false;
@@ -1484,6 +1508,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     if (mode !== 'accueil') { suivre(false); }
   }
   window.addEventListener('resize', disposer);
+  window.addEventListener('resize', function () { setTimeout(caleDebut, 50); });
   document.addEventListener('mousedown', function () { document.body.className = 'souris'; });
   document.addEventListener('keydown', function () { document.body.className = ''; });
 
