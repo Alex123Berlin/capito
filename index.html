@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- La page ne peut parler qu'à ElevenLabs, à personne d'autre. « wss: » est écrit en entier : Safari 12 l'exige. -->
 <!-- À changer à chaque dépôt sur GitHub : un téléphone qui a une autre version propose « Mettre à jour » sur l'accueil. -->
-<meta name="capito-version" content="5 décembre 2026, version 3">
+<meta name="capito-version" content="5 décembre 2026, version 6">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
@@ -73,12 +73,27 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 #accueil.refus .mots { order: -1; margin-bottom: 32px; }
 #accueil.refus .mots p { margin-top: 0; max-width: 310px; }
 #accueil.refus .discret { display: none; }
+#accueil.refus .compteur { display: none; }
+#accueil { position: relative; }
+#losange { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; padding: 0; border: 0; background: none; }
+#losange i { display: block; width: 14px; height: 14px; margin: auto; border: 2px solid #c9bfae; border-radius: 2px; transform: rotate(45deg); }
+#losange[aria-expanded="true"] i { background: #c9bfae; }
+#accueil > p.compteur { position: absolute; top: 46px; right: 12px; max-width: 230px; margin: 0; padding: 10px 14px; border: 2px solid #d9cfbd; border-radius: 14px; background: #fff; font-size: 17px; font-weight: 600; color: var(--vert); text-align: right; z-index: 2; }
+#compteur span { white-space: nowrap; }     /* 5 déc. 2026 (revue Fable) : « 2 h 05 min » ne se coupe jamais en deux lignes */
 /* 5 déc. 2026 (demande) : cadre « Nouvelle version », comme dans À voix haute. */
 #maj { margin: 22px auto 0; max-width: 320px; padding: 14px 16px 16px; border: 2px solid #d9cfbd; border-radius: 16px; background: #fff; text-align: left; }
 #maj h2 { font-size: 20px; margin: 0 0 4px; }
 #accueil .mots #maj p { font-size: 18px; margin: 0 0 12px; color: var(--encre); }
 #mettre-a-jour { width: 100%; height: 50px; border: 0; border-radius: 12px; background: var(--vert); color: #fff; font: inherit; font-size: 19px; font-weight: 700; cursor: pointer; }
 #mettre-a-jour:active { background: #0c3c2b; }
+/* 5 déc. 2026 (revue Fable) : petit écran (iPhone 6 dans Safari : 553 points de haut). Avec le compteur, le cadre « Nouvelle version »
+   ne tenait plus : le haut du bouton rond et le bouton « Mettre à jour » sortaient de l'écran. Tant que le cadre est là, le bouton rond
+   prend la taille qu'il a déjà à côté d'un message (250) et les phrases se resserrent. */
+@media (max-height: 600px) {
+  #accueil.neuve .ecouter { width: 250px; height: 250px; font-size: 40px; }
+  #accueil.neuve .ecouter span span + span { font-size: 28px; }
+  #accueil.neuve .mots p.discret { margin-top: 24px; }
+}
 .paysage #accueil { flex-direction: row; text-align: left; }
 .paysage #accueil .ecouter { width: 280px; height: 280px; }
 .paysage #accueil .mots { margin-left: 36px; width: 270px; }
@@ -86,6 +101,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 .paysage #accueil .mots p.discret { font-size: 18px; }
 .paysage #accueil .mots p { margin: 0; }
 .paysage #accueil .mots p.discret { margin-top: 28px; }
+/* 5 déc. 2026 (revue Fable) : en paysage le compteur prenait la taille des messages (23, plus gros que la phrase du dessus) et la touchait */
 .paysage #accueil.refus .mots { margin: 0 36px 0 0; width: 290px; }
 
 /* Écran 2 : le texte. */
@@ -150,6 +166,32 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 #debut p { max-width: 300px; }
 #debut p + p { margin-top: 14px; }
 
+/* 5 déc. 2026 (demande) : écoute arrêtée, une recherche en haut à droite, et le début du texte qui n'est plus affiché */
+#chercher { order: -1; flex: none; align-self: flex-end; margin: 6px 8px 4px; display: flex; align-items: center; padding: 4px; background: var(--papier); border: 2px solid #d9cfbd; border-radius: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+/* 5 déc. 2026 (revue Fable) : 150 → 190, « Rechercher un mot » était coupé (« Rechercher ur ») */
+#cherche { width: 190px; height: 44px; padding: 0 10px; border: 0; border-radius: 10px; background: #fff; color: var(--encre); font: inherit; font-size: 18px; -webkit-appearance: none; }
+#cherche:focus { outline: 2px solid var(--vert); }
+#chercher > * + * { margin-left: 4px; }
+/* 5 déc. 2026 : nouvelle version annoncée en haut du texte, écoute arrêtée seulement */
+#maj-ligne { order: -2; flex: none; display: flex; align-items: center; justify-content: space-between; margin: 6px 8px 0; padding: 6px 6px 6px 14px; border-radius: 14px; background: #e3efe8; color: var(--vert); font-size: 18px; font-weight: 700; }
+#maj-ligne[hidden] { display: none; }
+#maj-ligne-bouton { flex: none; height: 44px; margin-left: 10px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--vert); color: #fff; font: inherit; font-size: 17px; font-weight: 700; }
+#compte { min-width: 0; font-size: 16px; font-weight: 700; color: var(--passe); white-space: nowrap; }
+#compte:empty { display: none; }
+#prec, #suiv { width: 40px; height: 44px; border: 0; border-radius: 10px; background: none; color: var(--vert); font-size: 18px; }
+#prec:disabled, #suiv:disabled { opacity: .3; }
+#prec:empty, #suiv[hidden], #prec[hidden] { display: none; }
+#fil mark, #ancien mark { background: #ffd25e; color: #000; border-radius: 4px; }
+#fil mark.ici, #ancien mark.ici { background: #ff9d00; box-shadow: 0 0 0 3px #ff9d00; }
+#ancien { padding-top: 12px; }
+/* 5 déc. 2026 (revue Fable) : pas de trait au-dessus de la toute première date ; un trait entre le début du texte, une fois affiché, et la suite */
+#ancien-fil > .quand:first-child { margin-top: 6px; border-top: 0; }
+#ancien.ouvert + #fil > .quand:first-child { margin-top: 26px; border-top: 2px solid #d9cfbd; }
+#voir-ancien { display: block; margin: 0 auto 8px; height: 50px; padding: 0 18px; border: 2px solid #8b8173; border-radius: 12px; background: none; color: var(--encre); font-size: 19px; font-weight: 600; }
+#voir-ancien[hidden] { display: none; }
+/* date et heure au-dessus d'une conversation séparée de plus de 5 minutes */
+.quand { margin: 26px 12px 2px; padding-top: 10px; border-top: 2px solid #d9cfbd; font-size: 20px; font-weight: 700; color: var(--passe); text-align: center; }
+#fil > .quand:first-child { margin-top: 6px; border-top: 0; }
 #message {
   flex: none; background: var(--alerte); color: #000;
   padding: 14px 18px 16px; font-size: 27px; line-height: 1.25; font-weight: 700;
@@ -191,6 +233,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 /* 5 déc. 2026 (demande) : écoute arrêtée, « Effacer » efface tout le texte et ramène à l'accueil. */
 #effacer { flex: none; height: 56px; padding: 0 14px; margin-left: auto; margin-right: 10px; border-radius: 10px; border: 2px solid #b3261e; color: #b3261e; font-size: 20px; font-weight: 600; background: none; }
 #effacer:active { background: #f6dcd8; }
+#effacer.sur { background: #b3261e; color: #fff; font-weight: 700; }
+#arreter.annuler i { display: none; }
+/* 5 déc. 2026 (revue Fable) : en paysage la recherche se pliait sur deux lignes (▲ en haut, ▼ dessous) et prenait un quart de la hauteur ; elle reste sur une ligne, la largeur ne manque pas. */
 #effacer + #arreter { margin-left: 0; }
 .paysage #effacer { margin: auto 0 10px; padding: 0; height: 52px; }
 .paysage #effacer:not([hidden]) + #arreter { margin-top: 0; }
@@ -232,6 +277,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 <div id="app">
 
   <section class="ecran" id="accueil">
+    <!-- 5 déc. 2026 (demande) : temps d'écoute caché derrière un losange sans texte, en haut à droite, pour que les autres ne le voient pas -->
+    <button type="button" id="losange" aria-label="Temps d’écoute" aria-expanded="false"><i></i></button>
+    <p id="compteur" class="compteur" hidden></p>
     <button type="button" class="ecouter"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="8.5" y="2" width="7" height="12" rx="3.5" fill="#fff" stroke="none"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span><span>Écouter</span><span>et transcrire</span></span></button>
     <div class="mots">
       <p id="consigne" role="alert" hidden></p>
@@ -248,7 +296,13 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   <section class="ecran" id="direct" hidden>
     <div id="colonne">
       <div id="zone">
-        <div id="defile"><div id="coupe"><div id="fil"></div></div></div>
+        <div id="defile"><div id="coupe"><div id="ancien" hidden><button type="button" id="voir-ancien">Afficher le début du texte</button><div id="ancien-fil"></div></div><div id="fil"></div></div></div>
+        <div id="maj-ligne" hidden><span>Nouvelle version prête.</span><button type="button" id="maj-ligne-bouton">Mettre à jour</button></div>
+        <div id="chercher" hidden>
+          <input id="cherche" type="search" placeholder="Rechercher un mot" aria-label="Rechercher un mot dans le texte" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+          <span id="compte" aria-live="polite"></span>
+          <button type="button" id="prec" aria-label="Mot trouvé précédent" disabled>▲</button><button type="button" id="suiv" aria-label="Mot trouvé suivant" disabled>▼</button>
+        </div>
         <div id="carte" hidden><div>
           <p>Je n’entends pas bien.</p>
           <p class="fort">Parlez ici</p>
@@ -386,10 +440,11 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   }
   function reglerSuivi(oui) {
     suit = oui;
-    revenir.hidden = oui;
+    revenir.hidden = oui || mode !== 'ecoute';     /* écoute arrêtée : pas de « direct » où revenir */
     $('montrer').hidden = !oui;
     montrerEtat();
-    if (oui) { suivre(false); return; }
+    /* 5 déc. 2026 (revue Fable) : le début du texte, resté affiché pendant une lecture, se referme au retour au direct */
+    if (oui) { if (mode === 'ecoute') { cacherAnciens(); } suivre(false); return; }
     loin = basMax() - defile.scrollTop > 12;
     phrasesAvant = compterPhrases(); depuis = 0;
     compterDepuis();
@@ -603,6 +658,10 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     var d = liste.length ? liste[liste.length - 1] : null, suite, long, force, pause = false;
     function phraseFinie() { return finPhrase(propre(d.t).split(' ').pop(), propre(texte).split(' ')[0]); }
     if (d && d.coupure) { d = null; }
+    /* 5 déc. 2026 (revue Fable) : le « … » d'un silence n'est la parole de personne. Le service donnait au mot inventé une voix
+       qui n'avait jamais parlé : elle prenait un numéro (le « … » s'affichait « 2 », la vraie deuxième personne devenait « 3 »).
+       Il garde le numéro de la dernière voix, ou « ? » s'il n'y a rien avant. */
+    if (alinea && /^\s*…\s*$/.test(texte)) { voix = d ? d.v : ''; }
     if (d) {
       /* très long discours : rangé en plusieurs tours, entre deux phrases ; à l'écran cela ne se voit pas (classe « suite ») */
       /* Jamais sur un brouillon : un paragraphe par personne, un découpage qui va et vient ferait sauter les mots d'une ligne à l'autre. */
@@ -617,17 +676,21 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       }
       /* Nouvelle prise de parole après une pause, phrase d'avant finie : nouveau paragraphe, même pour la même voix (demande du 5 déc. 2026). */
       if (alinea && /[.!?…»"”]\s*$/.test(d.t)) { suite = false; pause = true; }
+      /* 5 déc. 2026 (revue Fable) : plus de 5 minutes après le dernier mot, c'est un autre échange, même si la phrase d'avant n'a pas
+         de point : nouveau paragraphe (sans cela la date ne pouvait s'afficher nulle part). */
+      if (maintenant() - (d.f || d.h) > ECART) { suite = false; pause = true; }
       /* ponctuation, ou fin d'un mot coupé en deux : reste avec le mot */
-      if (/^[\s.,;:!?…»)]*$/.test(texte)) { suite = true; }
+      if (/^[\s.,;:!?…»)]*$/.test(texte) && !(alinea && /^\s*…\s*$/.test(texte))) { suite = true; }     /* « … » d'un silence : son propre paragraphe */
       else if (/[A-Za-zÀ-ÿœŒ]$/.test(d.t) && /^[A-Za-zÀ-ÿœŒ'’]/.test(texte)) { suite = true; }
       if (force) { suite = false; }
       if (suite) {     /* « …riz.Moi » : l'espace oublié entre deux phrases est remis */
         d.t += (/[a-zß-öø-ÿœ]{2}[.!?…]$/.test(d.t) && /^[A-ZÀ-ÞŒ]/.test(texte) ? ' ' : '') + texte;
+        if (!brouillon) { d.f = maintenant(); }     /* heure du dernier mot (dates entre deux conversations) */
         return;
       }
     }
     /* Paragraphe visible seulement après une vraie pause ; un très long discours coupé en morceaux reste d'un seul tenant à l'écran. */
-    if (/\S/.test(texte)) { liste.push(pause ? { v: voix, t: texte, alinea: true } : { v: voix, t: texte }); }
+    if (/\S/.test(texte)) { liste.push(pause ? { v: voix, t: texte, alinea: true, h: maintenant() } : { v: voix, t: texte, h: maintenant() }); }
   }
   function propre(t) {
     return t.replace(/\s+/g, ' ').replace(/^ | $/g, '').replace(/ ([.,])(?= |$)/g, '$1').replace(/ ([?!:;»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
@@ -650,6 +713,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     return b;
   }
   function enlever(noeud) { noeud.parentNode.removeChild(noeud); }
+  function enleverBloc(b) { if (b.quand && b.quand.parentNode) { enlever(b.quand); } enlever(b.el); }
   function finCorrection(el) { setTimeout(function () { el.className = ''; }, 1600); }
 
   /* Ne touche que les mots qui ont changé ; surligne un mot corrigé en arrière. surs : nombre de mots définitifs. */
@@ -717,7 +781,60 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 
   /* Une erreur d'affichage ne doit pas figer le texte pour toujours : on redessine tout d'après ce qui est gardé ;
      si cela échoue encore, on repart d'une page blanche et l'écoute continue. */
+  /* ===== Texte gardé 48 heures (5 déc. 2026, demande) =====
+     Le texte reste sur ce téléphone (mémoire de Safari, jamais envoyé ailleurs) jusqu'à « Effacer »,
+     ou 48 heures après le dernier mot. Fermer l'app ou recharger la page ne l'efface plus. */
+  var GARDE = 48 * 3600000, gardeMinuterie = null, anciens = [], anciensChanges = false, gardeDernier = '', gardeCout = 0;
+  function garderTexte(tout_de_suite) {
+    /* 5 déc. 2026 (revue Fable) : la minuterie déjà lancée n'est plus repoussée. Avant, chaque nouveau mot la remettait
+       à 1,5 s : pendant une conversation sans pause, rien n'était rangé (tout était perdu si Safari se fermait d'un coup). */
+    /* Après des heures d'écoute le rangement devient lourd (tout le début du texte est réécrit) : on l'espace alors,
+       pour qu'il ne prenne jamais plus de 2 % du temps (mesuré : 75 ms pour 4 000 phrases sur un appareil lent → toutes les 3,7 s). */
+    if (!tout_de_suite) { if (gardeMinuterie === null) { gardeMinuterie = setTimeout(function () { garderTexte(true); }, Math.max(1500, Math.min(15000, gardeCout * 50))); } return; }
+    clearTimeout(gardeMinuterie); gardeMinuterie = null;
+    var i, t = [], d, quand, ecrit, debut = maintenant();
+    for (i = 0; i < tours.length; i++) { if (/\S/.test(tours[i].t)) { t.push(tours[i]); } }
+    if (!t.length && !anciens.length) { return; }     /* seuls « Effacer » et les 48 heures effacent le texte rangé */
+    if (anciensChanges) { try { ranger('anciens', JSON.stringify(anciens)); anciensChanges = false; } catch (e0) { signaler(e0); } }
+    /* 5 déc. 2026 (revue Fable) : les 48 heures partent du dernier mot (ou de la dernière reprise), plus de l'heure du rangement.
+       Avant, verrouiller l'écran ou fermer la page remettait le compte à zéro : un texte regardé chaque jour ne s'effaçait jamais. */
+    d = t.length ? t[t.length - 1] : null;
+    quand = (d && (d.f || d.h)) || new Date().getTime();
+    try {
+      ecrit = JSON.stringify({ quand: quand, tours: t, numeros: numeros, fusions: fusions, session: session, plusieurs: plusieurs, dernierNumero: dernierNumero });
+      if (ecrit !== gardeDernier) { ranger('texte', ecrit); gardeDernier = ecrit; }     /* rien de neuf : pas d'écriture (vieux téléphone) */
+    }
+    catch (e) { signaler(e); }
+    gardeCout = Math.max(0, maintenant() - debut);
+  }
+  /* Au lancement : le texte d'avant revient, arrêté, prêt à reprendre (« Écouter ») ou à effacer. */
+  function retrouverTexte() {
+    var g;
+    try { g = JSON.parse(lire('texte') || 'null'); } catch (e) { g = null; }
+    if (!g || !g.tours || !g.tours.length || !(new Date().getTime() - g.quand < GARDE)) { ranger('texte', ''); ranger('anciens', ''); return false; }
+    try { anciens = JSON.parse(lire('anciens') || '[]'); } catch (e1) { anciens = []; }
+    tours = g.tours; numeros = g.numeros || {}; fusions = g.fusions || {}; session = g.session || 0;
+    plusieurs = !!g.plusieurs; dernierNumero = g.dernierNumero || 0; provisoires = [];
+    fil.className = plusieurs ? '' : 'une-voix';
+    mode = 'repos';
+    montrerArrete();
+    rendre(true);
+    suivre(true);
+    return true;
+  }
+  /* Texte trop vieux (app restée ouverte plus de 48 heures) : effacé, sauf pendant une écoute. */
+  function texteTropVieux() {
+    var g;
+    if (mode === 'ecoute' || !tours.length) { return; }
+    try { g = JSON.parse(lire('texte') || 'null'); } catch (e) { g = null; }
+    if (g && new Date().getTime() - g.quand >= GARDE) {
+      terminer(''); ranger('texte', ''); ranger('anciens', ''); viderTexte(); montrerArreter(); montrerAccueil('');
+      chercherVersion();     /* 5 déc. 2026 (revue Fable) : l'accueil revient, comme après « Effacer » */
+    }
+  }
   function rendre(tout) {
+    garderTexte(false);
+    if (marques.length) { effacerMarques(); if (mode !== 'ecoute') { clearTimeout(chercheMinuterie); chercheMinuterie = setTimeout(chercher, 300); } }
     try { dessiner(tout); }
     catch (e) {
       signaler(e);
@@ -732,14 +849,14 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     lecture = repererLecture();
     if (tours.length) {
       t = tours[debut];
-      voulus.push({ v: t.v, t: t.t, coupure: t.coupure, alinea: t.alinea });
+      voulus.push({ v: t.v, t: t.t, coupure: t.coupure, alinea: t.alinea, h: t.h, f: t.f });
       if (!t.coupure) { surs = propre(t.t).split(' ').length; }
     }
     for (i = 0; i < provisoires.length; i++) { ajouter(voulus, provisoires[i].v, provisoires[i].t, true, provisoires[i].alinea); }
     n = debut + voulus.length;
     if (n && $('debut')) { enlever($('debut')); }
     if (!plusieurs) { compterVoix(voulus); }
-    while (blocs.length > n) { enlever(blocs.pop().el); }
+    while (blocs.length > n) { enleverBloc(blocs.pop()); }
     /* Les tours terminés : une seule fois. */
     for (i = 0; i < debut; i++) {
       b = blocs[i];
@@ -750,7 +867,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     }
     for (i = 0; i < voulus.length; i++) {
       b = blocs[debut + i];
-      if (b && !b.ps !== !!voulus[i].coupure) { while (blocs.length > debut + i) { enlever(blocs.pop().el); } b = null; }
+      if (b && !b.ps !== !!voulus[i].coupure) { while (blocs.length > debut + i) { enleverBloc(blocs.pop()); } b = null; }
       if (!b) { b = nouveauBloc(voulus[i]); blocs.push(b); }
       if (voulus[i].coupure) { continue; }
       if (b.fixe) { b.ps.forEach(enlever); b.ps = []; b.texte = ''; b.fixe = false; }
@@ -760,16 +877,171 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     /* Pendant une pause la personne est peut-être en train de les lire : on en garde bien plus, mais pas sans fin. */
     garde = suit ? TOURS_GARDES : TOURS_PAUSE;
     if (tours.length > garde) {
+      if ($('ancien-fil').firstChild) { cacherAnciens(); }     /* 5 déc. 2026 (revue Fable) : sinon il manquerait des paragraphes entre le début affiché et la suite */
       n = fil.offsetHeight;
       while (tours.length > garde) {
-        b = blocs.shift(); tours.shift();
+        b = blocs.shift(); anciens.push(tours.shift()); anciensChanges = true;     /* 5 déc. 2026 : plus affiché, mais gardé 48 h */
         if (b.ps) { phrasesAvant -= b.ps.length; }
-        enlever(b.el);
+        enleverBloc(b);
       }
       if (suit) { ancienBas -= n - fil.offsetHeight; }
     }
+    dater();
     remettreLecture(lecture);
     suivre(true);
+  }
+  /* ===== Début du texte (plus affiché pendant l'écoute, gardé 48 h) ===== */
+  function montrerBoutonAnciens() {
+    var a = $('ancien');
+    a.hidden = !(anciens.length && mode !== 'ecoute');
+    if (!a.hidden && !$('ancien-fil').firstChild) { $('voir-ancien').hidden = false; }
+  }
+  /* 5 déc. 2026 (revue Fable) : pendant une lecture (suit faux), retirer ce qui est au-dessus ne doit pas faire sauter la ligne lue. */
+  function cacherAnciens() {
+    var haut = defile.scrollHeight, lu = defile.scrollTop;
+    $('ancien').hidden = true; $('ancien').className = ''; $('ancien-fil').innerHTML = ''; $('voir-ancien').hidden = false;
+    if (!suit && haut > defile.scrollHeight) { defiler(Math.max(0, lu - (haut - defile.scrollHeight))); }
+  }
+  function dessinerAnciens() {
+    var f = $('ancien-fil'), d = dates(anciens.concat(tours)), i, t, el, v, p, q, n, avant = null, haut = defile.scrollHeight;
+    if (f.firstChild || !anciens.length) { return; }
+    for (i = 0; i < anciens.length; i++) {
+      t = anciens[i];
+      if (d[i]) { q = document.createElement('p'); q.className = 'quand'; q.textContent = d[i]; f.appendChild(q); }
+      el = document.createElement('div');
+      if (t.coupure) { el.className = 'coupure'; el.textContent = t.t; f.appendChild(el); avant = null; continue; }
+      n = numeroDe(t.v);
+      el.className = 'tour v' + (n ? (n - 1) % 8 + 1 : 0) + (avant !== null && avant === vraieVoix(t.v) && !t.alinea ? ' suite' : '');
+      v = document.createElement('span'); v.className = 'voix'; v.textContent = n || '?'; el.appendChild(v);
+      p = document.createElement('p'); p.textContent = propre(t.t); el.appendChild(p);
+      f.appendChild(el); avant = vraieVoix(t.v);
+    }
+    $('voir-ancien').hidden = true; $('ancien').className = 'ouvert';
+    defile.scrollTop += defile.scrollHeight - haut;     /* ce qu'on lisait ne bouge pas */
+  }
+  $('voir-ancien').addEventListener('click', dessinerAnciens);
+
+  /* ===== Recherche d'un mot (écoute arrêtée seulement) ===== */
+  var marques = [], marqueIci = -1, chercheMinuterie = null;
+  /* 5 déc. 2026 (revue Fable) : l'espace insécable posée avant « ? » et l'apostrophe courbe du clavier de l'iPhone comptent comme
+     l'espace et l'apostrophe ordinaires ; les lettres sans accent (presque toutes) ne passent plus par « normalize » (texte de plusieurs heures). */
+  function plier(c) {
+    var n = c.charCodeAt(0), x;
+    if (n < 128) { return c.toLowerCase(); }
+    if (n === 160 || n === 8239) { return ' '; }
+    if (n === 8217 || n === 8216 || n === 700) { return '\''; }
+    x = (c.normalize ? c.normalize('NFD').charAt(0) : c).toLowerCase();
+    return x.length === 1 ? x : c;
+  }
+  function plierTout(t) { var r = '', i; for (i = 0; i < t.length; i++) { r += plier(t.charAt(i)); } return r; }
+  function effacerMarques() {
+    var i, m, p;
+    for (i = 0; i < marques.length; i++) {
+      m = marques[i]; p = m.parentNode;
+      if (p) { p.replaceChild(document.createTextNode(m.textContent), m); p.normalize(); }
+    }
+    marques = []; marqueIci = -1; montrerCompte();
+  }
+  function montrerCompte() {
+    var q = $('cherche').value.replace(/^\s+|\s+$/g, '');
+    $('compte').textContent = q.length < 2 ? '' : marques.length ? (marqueIci + 1) + '/' + marques.length : '0';
+    $('prec').disabled = marques.length < 2; $('suiv').disabled = marques.length < 2;
+  }
+  function chercher() {
+    var q = plierTout($('cherche').value.replace(/^\s+|\s+$/g, '')), noeuds = [], m, i, j, k, txt, plie, debutTrouve, morceau, apres;
+    clearTimeout(chercheMinuterie); chercheMinuterie = null;
+    effacerMarques();
+    if (q.length < 2 || mode === 'ecoute') { montrerCompte(); return; }
+    if (anciens.length) { $('ancien').hidden = false; dessinerAnciens(); }
+    /* 5 déc. 2026 (revue Fable) : le dernier paragraphe est encore écrit mot par mot (un morceau par mot) : plusieurs mots à la suite
+       n'y étaient jamais trouvés. On le range comme les autres, un seul texte par phrase ; dessiner() sait le reprendre. */
+    blocs.forEach(function (b) { if (b.ps && !b.fixe) { figer(b); } });
+    m = document.createTreeWalker($('coupe'), NodeFilter.SHOW_TEXT, null, false);
+    while (m.nextNode()) { if (!/voix/.test(m.currentNode.parentNode.className) && m.currentNode.parentNode.id !== 'voir-ancien') { noeuds.push(m.currentNode); } }
+    for (i = 0; i < noeuds.length; i++) {
+      txt = noeuds[i].nodeValue; plie = plierTout(txt); k = [];
+      for (j = plie.indexOf(q); j >= 0; j = plie.indexOf(q, j + q.length)) { k.push(j); }
+      for (j = k.length - 1; j >= 0; j--) {     /* de la fin vers le début : les positions restent justes */
+        debutTrouve = noeuds[i].splitText(k[j]);
+        apres = debutTrouve.splitText(q.length);
+        morceau = document.createElement('mark');
+        morceau.textContent = debutTrouve.nodeValue;
+        debutTrouve.parentNode.replaceChild(morceau, debutTrouve);
+        marques.splice(marques.length - (k.length - 1 - j), 0, morceau);
+      }
+    }
+    allerMarque(marques.length ? 0 : -1);
+  }
+  function allerMarque(k) {
+    var m, r, z;
+    if (marqueIci >= 0 && marques[marqueIci]) { marques[marqueIci].className = ''; }
+    marqueIci = k;
+    montrerCompte();
+    if (k < 0) { return; }
+    m = marques[k]; m.className = 'ici';
+    r = m.getBoundingClientRect(); z = defile.getBoundingClientRect();
+    defile.scrollTop += r.top - z.top - defile.clientHeight / 3;
+  }
+  $('cherche').addEventListener('input', function () { clearTimeout(chercheMinuterie); chercheMinuterie = setTimeout(chercher, 300); });
+  /* 5 déc. 2026 (revue Fable) : la touche « Rechercher » du clavier sautait au 2e mot trouvé (ou montrait encore la recherche d'avant).
+     Elle lance la recherche si elle attend encore, reste sur le mot montré, et ferme le clavier ; ▼ et ▲ servent à avancer. */
+  $('cherche').addEventListener('keydown', function (e) {
+    if (e.keyCode !== 13) { return; }
+    e.preventDefault();
+    if (chercheMinuterie !== null) { chercher(); }
+    $('cherche').blur();
+  });
+  $('suiv').addEventListener('click', function () { if (marques.length) { allerMarque((marqueIci + 1) % marques.length); } });
+  $('prec').addEventListener('click', function () { if (marques.length) { allerMarque((marqueIci - 1 + marques.length) % marques.length); } });
+  /* 5 déc. 2026 (revue Fable) : la recherche prend une ligne au-dessus du texte. Pendant une lecture (suit faux), quand elle
+     apparaît ou disparaît (arrêt imprévu, puis relance seule), la ligne lue reste à la même place sur l'écran. */
+  function montrerRecherche(oui) {
+    var c = $('chercher'), haut = defile.getBoundingClientRect().top;
+    if (oui) { c.hidden = false; }
+    else if (!c.hidden) { $('cherche').value = ''; clearTimeout(chercheMinuterie); chercheMinuterie = null; effacerMarques(); c.hidden = true; }
+    if (!suit) { defiler(Math.max(0, defile.scrollTop + defile.getBoundingClientRect().top - haut)); }
+  }
+
+  /* ===== Date et heure entre deux conversations (5 déc. 2026, demande) =====
+     Seulement quand deux échanges sont séparés de plus de 5 minutes ; alors chaque échange porte sa date et son heure. */
+  var ECART = 5 * 60000, JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'],
+      MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  function texteDate(ms) {
+    var d = new Date(ms), m = d.getMinutes();
+    return JOURS[d.getDay()] + ' ' + (d.getDate() === 1 ? '1er' : d.getDate()) + ' ' + MOIS[d.getMonth()] + ' · ' + d.getHours() + ' h ' + (m < 10 ? '0' : '') + m;
+  }
+  /* liste de tours → pour chacun, la date à montrer au-dessus ('' si aucune) */
+  function dates(liste, avant) {
+    var r = [], i, j, t, prec = avant || null, un = false, premier = -1;
+    for (i = 0; i < liste.length; i++) {
+      t = liste[i]; r[i] = '';
+      /* 5 déc. 2026 (revue Fable) : un « … » (mot inventé dans le silence) n'est pas un échange : il ne porte pas de date,
+         et ne coupe pas en deux un silence de plus de 5 minutes (la date du vrai échange suivant ne s'affichait plus). */
+      if (t.coupure || !t.h || /^\s*…\s*$/.test(t.t)) { continue; }
+      if (premier < 0 && !prec) { premier = i; }
+      if (prec && t.h - (prec.f || prec.h) > ECART) {
+        /* 5 déc. 2026 (revue Fable) : la date se met au-dessus de « Écoute reprise. », qui ouvre le nouvel échange (avant : entre les deux) */
+        for (j = i; j > 0 && liste[j - 1].coupure; j--) { /* remonte au-dessus des lignes « Écoute reprise. » */ }
+        r[j] = texteDate(t.h); un = true;
+      }
+      prec = t;
+    }
+    if (premier >= 0 && (un || ecartAncien)) { r[premier] = texteDate(liste[premier].h); }
+    return r;
+  }
+  var ecartAncien = false;     /* un écart de plus de 5 minutes existe dans tout le texte gardé */
+  function dater() {
+    var tout = anciens.concat(tours), d, i, b, x;
+    ecartAncien = false;
+    d = dates(tout); for (i = 0; i < d.length; i++) { if (d[i]) { ecartAncien = true; break; } }
+    d = dates(tout);
+    for (i = 0; i < blocs.length && i < tours.length; i++) {
+      b = blocs[i]; x = d[anciens.length + i] || '';
+      if (b.dateTexte === x) { continue; }
+      if (b.quand && b.quand.parentNode) { enlever(b.quand); }
+      b.quand = null; b.dateTexte = x;
+      if (x) { b.quand = document.createElement('p'); b.quand.className = 'quand'; b.quand.textContent = x; fil.insertBefore(b.quand, b.el); }
+    }
   }
   /* Couleurs et numéros n'apparaissent que si une deuxième voix parle. */
   function compterVoix(voulus) {
@@ -790,7 +1062,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     definitifs = sansBruit.definitifs; essais = sansBruit.essais;
     for (i = 0; i < definitifs.length; i++) {
       ajouter(tours, cle(definitifs[i].v), definitifs[i].t, false, definitifs[i].alinea);
-      if (/\S/.test(definitifs[i].t)) { mot = true; }
+      /* 5 déc. 2026 (revue Fable) : le « … » d'un silence n'est pas un mot entendu : il ne repousse ni « Le téléphone n'entend pas »
+         ni l'arrêt après 10 minutes de silence payé. */
+      if (/\S/.test(definitifs[i].t) && !/^\s*…\s*$/.test(definitifs[i].t)) { mot = true; }
     }
     provisoires = [];
     for (i = 0; i < essais.length; i++) {
@@ -828,7 +1102,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       d = tours[tours.length - 1];
       if (!d || !d.coupure) {
         /* « reprise » : la personne avait touché « Arrêter » ; ce n'est pas une panne. */
-        tours.push({ coupure: true, t: (coupure === 'reprise' ? 'Écoute reprise.' : 'Passage manquant.') + (parle ? ' Les voix repartent à\u00a01.' : '') });
+        tours.push({ coupure: true, h: maintenant(), t: (coupure === 'reprise' ? 'Écoute reprise.' : 'Passage manquant.') + (parle ? ' Les voix repartent à\u00a01.' : '') });
       }
       rendre();
     }
@@ -838,6 +1112,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     clearTimeout(rendu); rendu = null;
     fil.innerHTML = '';
     tours = []; provisoires = []; blocs = []; numeros = {}; fusions = {}; dernierNumero = 0;
+    anciens = []; anciensChanges = false; gardeDernier = ''; cacherAnciens(); effacerMarques();
     ancienBas = 0; decalage = 0; restes = [];
     plusieurs = false; dernierBrouillon = '';
     fil.className = 'une-voix';
@@ -916,6 +1191,41 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 
   /* ===== Le micro ===== */
   var contexte = null, flux = null, source = null, coupeBas = null, noeud = null, dernierSon = 0, muetDepuis = 0;
+  /* 5 déc. 2026 (essai sur iPhone) : dans le silence, le service écrit parfois un mot inventé (« Oui. »).
+     On mesure le niveau du son (crête de chaque petit morceau, 30 dernières secondes) pour savoir si quelqu'un a vraiment parlé. */
+  var niveaux = [], sonRecu = false;
+  function noterNiveau(donnees) {
+    var c = 0, i, v, t = maintenant();
+    for (i = 0; i < donnees.length; i += 4) { v = donnees[i] < 0 ? -donnees[i] : donnees[i]; if (v > c) { c = v; } }
+    niveaux.push({ t: t, c: c });
+    while (niveaux.length && t - niveaux[0].t > 30000) { niveaux.shift(); }
+  }
+  /* Une voix ces 6 dernières secondes ? Comparée au bruit de fond de la pièce (les 10 % les plus calmes des 30 dernières secondes).
+     Son nul ou inconnu (pas de mesure) : on ne juge pas. */
+  function voixRecente() {
+    var t = maintenant(), tous = [], haut = 0, fond, i;
+    for (i = 0; i < niveaux.length; i++) { tous.push(niveaux[i].c); if (t - niveaux[i].t <= 6000 && niveaux[i].c > haut) { haut = niveaux[i].c; } }
+    if (tous.length < 20 || haut < 0.0001) { return true; }
+    tous.sort(function (a, b) { return a - b; });
+    fond = tous[Math.floor(tous.length / 10)];
+    /* 5 déc. 2026 (revue Fable) : lieu bruyant (même les moments calmes sont forts) : une voix ne dépasse pas 5 fois le bruit,
+       et toutes les réponses courtes (« Oui. », « À midi. ») devenaient « … ». Là, on ne juge pas : mieux vaut un mot inventé qu'un vrai mot perdu. */
+    if (fond > 0.02) { return true; }
+    return haut > 0.01 && haut > fond * 5;
+  }
+  function dernierEstSilence(d) {
+    var x = d.length ? d[d.length - 1].t : tours.length ? tours[tours.length - 1].t : '';
+    return /^\s*…\s*$/.test(x);
+  }
+  /* Un, deux ou trois mots écrits alors que personne n'a parlé : on ne les montre pas. */
+  /* 5 déc. 2026 (revue Fable) : entendu = une voix a été mesurée quand ces mots sont arrivés. On ne rejuge pas plus tard :
+     les voix confirmées peuvent arriver après 6 secondes de silence, et un vrai « Oui. » devenait « … ». */
+  function fantome(liste, entendu) {
+    var texte = '', i;
+    for (i = 0; i < liste.length; i++) { texte += liste[i].t; }
+    texte = texte.replace(/^\s+|\s+$/g, '');
+    return !!texte && texte.split(/\s+/).length <= 3 && !entendu;
+  }
   var convertir = null, frequenceLue = 0, morceau = new Int16Array(MORCEAU), rempli = 0;
 
   function preparerContexte() {
@@ -959,7 +1269,8 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
           morceau[rempli++] = s[i];
           if (rempli === MORCEAU) { envoyerSon(morceau); morceau = new Int16Array(MORCEAU); rempli = 0; }
         }
-        dernierSon = maintenant();
+        dernierSon = maintenant(); sonRecu = true;
+        noterNiveau(t.getChannelData(0));
       } catch (x) {     /* son illisible : on repart d'un convertisseur neuf ; si cela dure, la surveillance relance le micro */
         signaler(x); convertir = null; rempli = 0;
       }
@@ -1008,6 +1319,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
      La documentation interdit d'ajouter filter_background_audio quand on sépare les voix (diarize). */
   function ouvrirElevenLabs(laCle, suite) {
     var ws = null, fini = false, attente = [], partiel = [], vus = {};
+    var entendu = false;     /* 5 déc. 2026 (revue Fable) : une voix a été mesurée depuis le début de la phrase en cours */
     var REFUS = { auth_error: 'cle', unaccepted_terms: 'service', quota_exceeded: 'credit', invalid_request: 'service', input_error: 'service', chunk_size_exceeded: 'service' };
     /* Fins de session et pannes passagères : on rouvre une connexion (durée maximale d'une session : non chiffrée dans la documentation). */
     var PASSAGER = { session_time_limit_exceeded: 1, rate_limited: 1, queue_overflow: 1, resource_exhausted: 1, transcriber_error: 1 };
@@ -1068,7 +1380,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     }
     function publier(definitifs) {
       var essais = [], i;
-      for (i = 0; i < attente.length; i++) { essais = essais.concat(alineaEL(attente[i].bouts)); }
+      /* 5 déc. 2026 (revue Fable) : le mot inventé dans le silence s'affichait un instant (entre la phrase sûre et ses voix) avant de
+         devenir « … », et comptait comme une parole entendue. Il n'est plus montré en attendant. */
+      for (i = 0; i < attente.length; i++) { if (!fantome(attente[i].bouts, attente[i].voix)) { essais = essais.concat(alineaEL(attente[i].bouts)); } }
       suite.texte(definitifs, essais.concat(alineaEL(partiel)));
     }
     /* ElevenLabs découpe aux pauses : chaque morceau (segment) commence une nouvelle prise de parole. */
@@ -1078,7 +1392,13 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     }
     function avancer() {     /* les phrases deviennent définitives dans l'ordre, une fois les voix reconnues */
       var d = [];
-      while (attente.length && (attente[0].complet || attente.length > 8)) { d = d.concat(alineaEL(attente.shift().bouts)); }
+      var s;
+      while (attente.length && (attente[0].complet || attente.length > 8)) {
+        s = attente.shift();
+        if (!fantome(s.bouts, s.voix)) { d = d.concat(alineaEL(s.bouts)); }
+        /* 5 déc. 2026 (demande) : à la place du mot inventé dans le silence, « … » (une seule fois de suite) */
+        else if (!dernierEstSilence(d)) { d = d.concat(alineaEL([{ v: s.bouts[0].v, t: '…' }])); }
+      }
       publier(d);
     }
     function recevoir(e) {
@@ -1090,12 +1410,15 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       case 'session_started': suite.pret(); break;
       case 'partial_transcript':
         partiel = bouts(d.words, d.text, false);
+        /* un brouillon déjà montré ne disparaît plus quand le service le répète dans le silence qui suit */
+        if (!partiel.length) { entendu = false; } else if (voixRecente()) { entendu = true; }
+        if (fantome(partiel, entendu)) { partiel = []; }
         publier([]);
         break;
       case 'committed_transcript':
         /* Le texte est sûr, les voix confirmées arrivent juste après (diarized_transcript). */
-        if (!vus[d.segment_index]) { attente.push({ n: d.segment_index, complet: false, bouts: garderVoix(d.text || '') }); }
-        partiel = [];
+        if (!vus[d.segment_index]) { attente.push({ n: d.segment_index, complet: false, bouts: garderVoix(d.text || ''), voix: entendu || voixRecente() }); }
+        partiel = []; entendu = false;
         publier([]);
         break;
       case 'diarized_transcript':
@@ -1105,7 +1428,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
         try { voix = bouts(d.words, d.text, true); }
         catch (x) { signaler(x); voix = i < attente.length && attente[i].bouts ? attente[i].bouts : garderVoix(String(d.text || '')); }
         vus[d.segment_index] = true;
-        if (i === attente.length) { attente.push({ n: d.segment_index }); partiel = []; }
+        if (i === attente.length) { attente.push({ n: d.segment_index, voix: entendu || voixRecente() }); partiel = []; entendu = false; }
         attente[i].bouts = voix;
         attente[i].complet = true;
         avancer();
@@ -1243,12 +1566,17 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       return;
     }
     /* Le micro ne donne plus rien : l'app repart seule (voir « Réparation automatique »). */
-    if (t - dernierSon > 4000) { interrompre(); return; }
+    if (t - dernierSon > 4000) {
+      /* 5 déc. 2026 (essai sur iPhone) : relance sans toucher et aucun son reçu : iOS demande un toucher pour rouvrir le micro.
+         Réessayer seul ne servirait à rien : on attend « Écouter ». */
+      if (seule && !sonRecu) { terminer('Touchez « Écouter » pour reprendre.'); return; }
+      interrompre(); return;
+    }
     if (piste && piste.muted) { muetDepuis = muetDepuis || t; if (t - muetDepuis > 2000) { interrompre(); return; } }
     else { muetDepuis = 0; }
     /* Compté seulement quand le service écoute, et jamais remis à zéro par une reconnexion :
        une connexion qui tombe et revient sans cesse ne repousse plus l'arrêt. */
-    if (pret) { muet += Math.max(0, ecart); }
+    if (pret) { muet += Math.max(0, ecart); compterEcoute(ecart); }
     if (muet > OUBLI) { terminer('Arrêté après 10 minutes de silence.'); return; }
     if (lien) {
       if (t - derniereVie > lien.patience) { perdu(); return; }
@@ -1268,7 +1596,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   /* ===== Écrans et messages ===== */
   function montrerEtat() {
     $('proche').hidden = !silence || !suit || !message.hidden;
-    etat.hidden = !suit || !message.hidden || silence;
+    etat.hidden = (!suit && mode === 'ecoute') || !message.hidden || silence;
     etat.className = mode === 'ecoute' ? '' : 'arrete';
     $('etat-mot').textContent = mode !== 'ecoute' ? 'Arrêté' : pret ? 'En direct' : 'Connexion…';
   }
@@ -1279,6 +1607,68 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     montrerEtat();
     suivre(true);
   }
+  /* ===== Temps d'écoute des 30 derniers jours (5 déc. 2026, demande) =====
+     Compté seulement quand le service écoute (c'est le temps payé), noté jour par jour sur ce téléphone, dans « capito.temps ».
+     Un jour de plus de 30 jours sort du compte. Ni le son ni le texte n'y sont : seulement des secondes. */
+  var tempsNonRange = 0;
+  function jourDe(ms) { var d = new Date(ms); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  /* 5 déc. 2026 (revue Fable) : le jour d'il y a « n » jours, compté sur le calendrier. Avant, on reculait de 24 heures à la fois :
+     autour d'un changement d'heure (jour de 23 ou de 25 heures), un jour était sauté ou compté deux fois, pendant une heure par jour. */
+  function minuitIlYA(n) { var d = new Date(maintenant()); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - n).getTime(); }
+  function lireTemps() {
+    var t;
+    try { t = JSON.parse(lire('temps') || '{}'); } catch (e) { t = {}; }
+    return t && typeof t === 'object' ? t : {};
+  }
+  function compterEcoute(ms) {
+    if (!(ms > 0) || ms > 5000) { return; }     /* une veille du téléphone n'est pas de l'écoute */
+    tempsNonRange += ms;
+    if (tempsNonRange >= 10000) { rangerTemps(); }
+  }
+  function rangerTemps() {
+    var t, j, limite, k, m, s = Math.floor(tempsNonRange / 1000);
+    if (!s) { return; }
+    t = lireTemps(); j = jourDe(maintenant());
+    t[j] = (t[j] || 0) + s;
+    /* 5 déc. 2026 (revue Fable) : les millièmes en trop restent pour la fois suivante (avant, chaque rangement en perdait ou en ajoutait jusqu'à 500) */
+    tempsNonRange -= s * 1000;
+    /* la date est relue chiffre par chiffre : pas de « new Date('2026/12/5') », que chaque navigateur lit à sa façon */
+    limite = minuitIlYA(30);
+    for (k in t) {
+      m = /^(\d+)-(\d+)-(\d+)$/.exec(k);
+      if (t.hasOwnProperty(k) && (!m || new Date(+m[1], +m[2] - 1, +m[3]).getTime() < limite)) { delete t[k]; }
+    }
+    try { ranger('temps', JSON.stringify(t)); } catch (e) { signaler(e); }
+  }
+  function tempsTrenteJours() {
+    var t = lireTemps(), total = Math.floor(tempsNonRange / 1000), i;
+    for (i = 0; i < 30; i++) { total += +t[jourDe(minuitIlYA(i))] || 0; }
+    return total;
+  }
+  function texteDuree(sec) {
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+    return h ? h + ' h ' + (m < 10 ? '0' : '') + m + ' min' : m + ' min';
+  }
+  function montrerCompteur() {
+    var duree = document.createElement('span');
+    duree.textContent = texteDuree(tempsTrenteJours());
+    $('compteur').textContent = 'Écoute sur les 30 derniers jours : ';
+    $('compteur').appendChild(duree);
+  }
+  var minuterieLosange = null;
+  function cacherCompteur() {
+    clearTimeout(minuterieLosange);
+    $('compteur').hidden = true;
+    $('losange').setAttribute('aria-expanded', 'false');
+  }
+  $('losange').addEventListener('click', function () {
+    if (!$('compteur').hidden) { cacherCompteur(); return; }
+    montrerCompteur();
+    $('compteur').hidden = false;
+    $('losange').setAttribute('aria-expanded', 'true');
+    clearTimeout(minuterieLosange);
+    minuterieLosange = setTimeout(cacherCompteur, 8000);
+  });
   function montrerAccueil(phrase) {
     var sansCle = !cleService();
     mode = 'accueil';
@@ -1286,12 +1676,13 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     else if (sansCle && navigator.standalone) { phrase = 'Ouvrez l’app dans Safari, pas par cette icône.'; }
     else if (sansCle && surMac) { phrase = 'Il manque une clé.'; }
     else if (sansCle) { phrase = 'Il manque le lien de préparation.'; }
-    accueil.className = 'ecran' + (phrase ? ' refus' : '') + (sansCle || !microPossible ? ' sans-bouton' : '');
+    accueil.className = 'ecran' + (phrase ? ' refus' : '') + (sansCle || !microPossible ? ' sans-bouton' : '') + (nouvelleVersion ? ' neuve' : '');
     /* 5 déc. 2026 (demande) : plus de « Posez le téléphone… » ; la ligne ne sert plus qu'aux messages. */
     $('consigne').textContent = propre(phrase || '');
     $('consigne').hidden = !phrase;
     $('ajouter-cle').hidden = !(sansCle && surMac);
     direct.hidden = true; accueil.hidden = false;
+    montrerCompteur(); cacherCompteur();     /* toujours caché en arrivant sur l'accueil */
   }
   function afficherBarre(enEcoute) {
     $('barre').hidden = !enEcoute;
@@ -1321,12 +1712,14 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     mode = 'ecoute'; voulu = true; seule = auto;
     if (!auto) { pannes = remises = muet = 0; fautes = []; }
     if (!garder) { viderTexte(); }     /* le texte de la fois d'avant disparaît ici */
-    lien = null; pret = dejaPret = silence = false; trou = garder ? (auto ? true : 'reprise') : false; echecs = 0; attenteSon = [];
+    lien = null; pret = dejaPret = silence = false; trou = garder ? (auto ? true : 'reprise') : false; echecs = 0; attenteSon = []; sonRecu = false;
     accueil.hidden = true; direct.hidden = false;
     montrerArreter();
     afficherBarre(true);
     message.hidden = true;
-    if (garder) { alerter(''); if (!auto) { reglerSuivi(true); } }
+    /* 5 déc. 2026 (revue Fable) : relance pendant que la personne relit plus haut : la lecture ne bouge pas,
+       mais « Revenir au direct » doit se montrer (il restait caché, et la barre n'indiquait plus rien). */
+    if (garder) { alerter(''); if (!auto) { reglerSuivi(true); } else { revenir.hidden = suit; montrerEtat(); appuis.arreter = maintenant(); } }
     else {
       ecrireDebut();
       montrerCarte(false);
@@ -1373,8 +1766,11 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     montrerCarte(false);
     figerProvisoires();
     rendre();
+    garderTexte(true);
+    rangerTemps();
     if (!tours.length) { montrerAccueil(phrase); return; }
-    afficherBarre(false);
+    /* 5 déc. 2026 : arrêt voulu ou imprévu, la même barre : « Effacer » et « Écouter » (qui reprend sous le même texte). */
+    montrerArrete();
     alerter(phrase || '');
     suivre(false);
   }
@@ -1388,7 +1784,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   function prevoirRelance(attente) {
     if (!voulu || mode === 'ecoute' || relance !== null || document.hidden) { return; }
     if (attente === undefined) {
-      if (pannes >= ATTENTES.length) { voulu = false; fermerContexte(); return; }     /* trop de pannes de suite : on laisse le bouton */
+      if (pannes >= ATTENTES.length) { voulu = false; fermerContexte(); montrerVersion(); return; }     /* trop de pannes de suite : on laisse le bouton */
       attente = ATTENTES[pannes++];
     }
     relance = setTimeout(function () { relance = null; demarrer(true); }, attente);
@@ -1431,22 +1827,62 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     afficherBarre(true);
     $('arreter').className = 'reprendre';
     $('effacer').hidden = false;
+    montrerRecherche(true); montrerBoutonAnciens();
+    montrerVersion(); setTimeout(chercherVersion, 1000);     /* nouvelle version : annoncée aussi ici */
     $('arreter').innerHTML = '<i></i>Écouter';
     montrerEtat();
   }
   function montrerArreter() {
-    $('effacer').hidden = true;
+    $('effacer').hidden = true; annulerEffacer(true);
+    poserLigneVersion(false);     /* jamais pendant une écoute */
+    /* 5 déc. 2026 (revue Fable) : l'écoute repart seule pendant que la personne lit le début du texte : il reste affiché
+       (avant, il disparaissait sous ses yeux et la ligne lue sautait de plusieurs écrans) ; « Revenir au direct » le referme. */
+    montrerRecherche(false); if (suit || !$('ancien-fil').firstChild) { cacherAnciens(); }
     $('arreter').className = '';
     $('arreter').innerHTML = '<i></i>Arrêter';
   }
+  /* 5 déc. 2026 (demande) : « Effacer » demande une confirmation, dans la barre (pas de fenêtre) :
+     « Oui, tout effacer » et « Annuler » ; sans réponse, tout revient comme avant après 8 secondes. */
+  var effacerMinuterie = null;
+  /* 5 déc. 2026 (revue Fable) : deux appuis à moins de 0,4 s sur le même bouton ne comptent que pour un.
+     Sans cela, un double appui (doigt qui tremble) sur « Effacer » effaçait tout sans vraie confirmation, et sur « Arrêter »
+     relançait l'écoute aussitôt. Pareil quand le bouton vient de changer tout seul sous le doigt (relance, fin des 8 secondes). */
+  var appuis = { arreter: 0, effacer: 0 };
+  function tropVite(nom) {
+    var t = maintenant(), vite = Math.abs(t - appuis[nom]) < 400;
+    if (!vite) { appuis[nom] = t; }
+    return vite;
+  }
+  function annulerEffacer(muet) {
+    clearTimeout(effacerMinuterie); effacerMinuterie = null;
+    if (!$('effacer').classList.contains('sur')) { return; }
+    $('effacer').classList.remove('sur'); $('effacer').textContent = 'Effacer';
+    etat.style.display = '';
+    if (!muet && mode !== 'ecoute') { $('arreter').className = 'reprendre'; $('arreter').innerHTML = '<i></i>Écouter'; }
+  }
   $('effacer').addEventListener('click', function () {
-    if (mode === 'ecoute') { return; }
+    if (mode === 'ecoute' || tropVite('effacer')) { return; }
+    if (!$('effacer').classList.contains('sur')) {
+      $('effacer').classList.add('sur'); $('effacer').textContent = 'Oui, tout effacer';
+      $('arreter').className = 'annuler'; $('arreter').innerHTML = '<i></i>Annuler';
+      etat.style.display = 'none';
+      effacerMinuterie = setTimeout(function () { annulerEffacer(false); appuis.arreter = maintenant(); }, 8000);
+      return;
+    }
+    annulerEffacer(true);
+    terminer('');     /* annule aussi une relance automatique en attente */
     $('effacer').hidden = true;
-    viderTexte(); montrerArreter(); montrerAccueil('');
-    dernierCoupDOeil = 0; chercherVersion();   /* l'accueil revient : une nouvelle version s'annonce aussi ici */
+    viderTexte(); ranger('texte', ''); ranger('anciens', ''); montrerArreter(); montrerAccueil('');
+    /* 5 déc. 2026 (revue Fable) : plus de recherche forcée ici. La version est maintenant cherchée aussi écoute arrêtée : « Arrêter »
+       puis « Effacer » faisait deux appels en quelques secondes. Le cadre de l'accueil est déjà à jour (montrerVersion). */
+    chercherVersion();
   });
   $('arreter').addEventListener('click', function () {
-    if (mode === 'ecoute') { terminer(''); montrerArrete(); return; }
+    if (tropVite('arreter')) { return; }
+    if ($('effacer').classList.contains('sur')) { annulerEffacer(false); return; }
+    /* 5 déc. 2026 (revue Fable) : arrêt avant le premier mot : terminer() ramène à l'accueil. « montrerArrete() » était rappelé ici
+       et remontrait une page vide avec « Effacer » et la recherche. Avec du texte, terminer() l'appelle déjà. */
+    if (mode === 'ecoute') { terminer(''); return; }
     reprendreMain = true; montrerArreter(); demarrer(); reprendreMain = false;
   });
   /* Écran verrouillé, appel, autre application : iOS coupe le micro. On arrête proprement, le message attend le retour. */
@@ -1457,13 +1893,41 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   var dernierCoupDOeil = 0;
   function chercherVersion() {
     var moi = document.querySelector('meta[name="capito-version"]');
-    if (!/^https?:$/.test(location.protocol) || !window.fetch || !moi || mode !== 'accueil' || maintenant() - dernierCoupDOeil < 60000) { return; }
+    /* 5 déc. 2026 (demande) : aussi écoute arrêtée, texte affiché (l'app rouvre sur le texte gardé 48 h) ; jamais pendant une écoute. */
+    /* 5 déc. 2026 (revue Fable) : ni pendant l'attente d'une relance automatique (« voulu »). Après un arrêt imprévu la relance part une
+       seconde plus tard, au même instant que cette recherche : la page entière était téléchargée pendant que le micro et la connexion repartaient. */
+    if (!/^https?:$/.test(location.protocol) || !window.fetch || !moi || mode === 'ecoute' || voulu || maintenant() - dernierCoupDOeil < 60000) { return; }
     dernierCoupDOeil = maintenant();
     fetch(location.pathname + '?v=' + new Date().getTime(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
       var m = /<meta name="capito-version" content="([^"]+)"/.exec(t);
-      $('maj').hidden = !(m && m[1] !== moi.getAttribute('content'));
+      nouvelleVersion = !!(m && m[1] !== moi.getAttribute('content'));
+      montrerVersion();
     })['catch'](function () { /* pas d'Internet : on réessaiera plus tard */ });
   }
+  var nouvelleVersion = false;
+  /* 5 déc. 2026 (revue Fable) : la ligne prend sa place au-dessus du texte, comme la recherche, et suit la même règle.
+     La personne relit plus haut (suit faux) : la ligne lue reste à la même place sur l'écran (avant, elle descendait ou remontait
+     d'une ligne et demie). Sinon le bas du texte reste visible, et un texte court reste collé en bas (avant, il se mettait à défiler dans le vide). */
+  function poserLigneVersion(montrer) {
+    var l = $('maj-ligne'), haut;
+    if (l.hidden === !montrer) { return; }
+    haut = defile.getBoundingClientRect().top;
+    l.hidden = !montrer;
+    if (!suit) { defiler(Math.max(0, defile.scrollTop + defile.getBoundingClientRect().top - haut)); }
+    else if (mode === 'repos') { suivre(false); }
+  }
+  /* 5 déc. 2026 (revue Fable) : pas de ligne non plus pendant l'attente d'une relance automatique (« voulu ») : elle apparaissait une
+     seconde puis disparaissait à chaque arrêt imprévu, et un appui dessus rechargeait la page au lieu de laisser l'écoute repartir. */
+  function montrerVersion() {
+    $('maj').hidden = !nouvelleVersion;
+    accueil.classList[nouvelleVersion ? 'add' : 'remove']('neuve');
+    poserLigneVersion(!!(nouvelleVersion && mode === 'repos' && !voulu));
+  }
+  $('maj-ligne-bouton').addEventListener('click', function () {
+    if (mode === 'ecoute' || voulu) { return; }
+    garderTexte(true);     /* le texte reste : il revient après la mise à jour */
+    location.replace(location.pathname + '?v=' + new Date().getTime() + location.hash);
+  });
   $('mettre-a-jour').addEventListener('click', function () {
     /* une adresse neuve, pour passer outre la copie gardée par Safari ; le lien de préparation (#…) est gardé */
     location.replace(location.pathname + '?v=' + new Date().getTime() + location.hash);
@@ -1473,6 +1937,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   document.addEventListener('visibilitychange', function () {
     var absence;
     if (!document.hidden) { setTimeout(chercherVersion, 1000); }
+    if (!document.hidden && mode === 'accueil') { montrerCompteur(); }     /* 5 déc. 2026 (revue Fable) : app restée ouverte sur l'accueil d'un jour à l'autre */
+    if (document.hidden) { garderTexte(true); }     /* iOS peut fermer la page sans prévenir : le texte est rangé avant */
+    else { setTimeout(texteTropVieux, 500); }
     if (document.hidden) {
       if (voulu && !cacheDepuis) { cacheDepuis = maintenant(); }
       clearTimeout(relance); relance = null;
@@ -1480,11 +1947,12 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     } else if (voulu && mode !== 'ecoute') {
       absence = cacheDepuis ? maintenant() - cacheDepuis : 0;
       cacheDepuis = 0;
-      if (absence >= OUBLI || absence < 0) { voulu = false; fermerContexte(); } else { prevoirRelance(300); }
+      if (absence >= OUBLI || absence < 0) { voulu = false; fermerContexte(); montrerVersion(); } else { prevoirRelance(300); }
     } else { cacheDepuis = 0; }
   });
   /* Page fermée ou quittée : rien ne reste, même si Safari la remontre avec « Précédent ». */
-  window.addEventListener('pagehide', function () { terminer(''); viderTexte(); montrerAccueil(''); });
+  /* 5 déc. 2026 (demande) : quitter la page n'efface plus le texte ; il est rangé tout de suite, et revient à la réouverture. */
+  window.addEventListener('pagehide', function () { terminer(''); garderTexte(true); });
   window.addEventListener('hashchange', function () {
     terminer('');
     recevoirLien();
@@ -1517,8 +1985,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   /* Clé et choix d'un service retiré le 5 décembre 2026 : effacés sans bruit s'ils sont encore rangés dans ce téléphone. */
   ranger('s', ''); ranger('essai', '');
   recevoirLien();
-  montrerAccueil('');
+  if (!(cleService() && microPossible && retrouverTexte())) { montrerAccueil(''); }
   setTimeout(chercherVersion, 2000);
+  setInterval(texteTropVieux, 10 * 60000);
 }());
 </script>
 </body>
