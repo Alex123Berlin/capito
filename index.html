@@ -50,11 +50,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 /* iPhone sans bouton rond : laisser libre le trait du bas quand Safari cache sa barre. */
 @supports (bottom: env(safe-area-inset-bottom)) { .ecran { bottom: env(safe-area-inset-bottom); } }
 
-/* Écran 1 : un seul gros bouton (et, s'il y a deux services, le petit choix dessous). */
-#accueil { flex-direction: column; padding: 14px; text-align: center; }
-#consigne { flex: none; padding: 10px 8px 20px; font-size: 27px; line-height: 1.3; font-weight: 700; }
-#ajouter-cle { align-self: center; padding: 18px 28px; border-radius: 14px; background: var(--vert); color: #fff; font-size: 24px; font-weight: 700; text-decoration: none; }
-#accueil.sans-bouton { justify-content: center; }
+/* Écran 1 : comme la maquette d'origine (maquette.html), un gros bouton rond et deux phrases dessous. */
+#accueil { flex-direction: column; align-items: center; justify-content: center; padding: 20px; text-align: center; }
+#ajouter-cle { margin-top: 28px; padding: 18px 28px; border-radius: 14px; background: var(--vert); color: #fff; font-size: 24px; font-weight: 700; text-decoration: none; }
 #accueil.sans-bouton .ecouter { display: none; }
 .ecouter {
   border-radius: 30px; background: var(--vert); color: #fff; font-weight: 700; line-height: 1;
@@ -62,10 +60,27 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 }
 .ecouter:active { background: #0c3c2b; }
 .ecouter svg { display: block; flex: none; }
-#accueil .ecouter { flex: 1 1 0%; min-height: 0; font-size: 58px; letter-spacing: -1px; }
-#accueil .ecouter svg { width: 120px; height: 120px; margin-bottom: 22px; }
-.paysage #consigne { padding: 2px 8px 12px; font-size: 23px; }
-.paysage #accueil .ecouter svg { width: 90px; height: 90px; margin-bottom: 12px; }
+.ecouter span span { display: block; }
+#accueil .ecouter { flex: none; width: 300px; height: 300px; border-radius: 50%; font-size: 48px; letter-spacing: -1px; }
+#accueil .ecouter span span + span { font-size: 34px; margin-top: 6px; letter-spacing: -0.5px; }
+#accueil .ecouter svg { width: 72px; height: 72px; margin: 0 auto 16px; }
+#accueil .mots p { font-size: 26px; line-height: 1.3; font-weight: 600; max-width: 290px; margin: 36px auto 0; }
+#accueil .mots p.discret { font-size: 20px; font-weight: 500; color: var(--passe); margin-top: 12px; }
+#accueil.refus .ecouter { width: 250px; height: 250px; font-size: 40px; }
+#accueil.refus .ecouter span span + span { font-size: 28px; }
+#accueil.refus .mots { order: -1; margin-bottom: 32px; }
+#accueil.refus .mots p { margin-top: 0; max-width: 310px; }
+#accueil.refus .discret { display: none; }
+.paysage #accueil { flex-direction: row; text-align: left; }
+.paysage #accueil .ecouter { width: 280px; height: 280px; }
+.paysage #accueil .mots { margin-left: 36px; width: 270px; }
+.paysage #accueil .mots p { font-size: 23px; }
+.paysage #accueil .mots p.discret { font-size: 18px; }
+.paysage #accueil .essais { justify-content: flex-start; }
+#accueil .mots .essais { margin-top: 18px; }
+.paysage #accueil .mots p { margin: 0; }
+.paysage #accueil .mots p.discret { margin-top: 14px; }
+.paysage #accueil.refus .mots { margin: 0 36px 0 0; width: 290px; }
 
 .essais { flex: none; display: flex; justify-content: center; margin-top: 12px; }
 .essais button { height: 44px; padding: 0 16px; font-size: 18px; font-weight: 500; color: var(--passe); border: 2px solid transparent; border-radius: 10px; }
@@ -98,17 +113,17 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 #coupe { position: relative; overflow: hidden; }   /* empêche le glissement d'allonger la page */
 #fil { padding: 8px 0 12px; }
 
-/* Une phrase par ligne. Petit espace (16) entre deux phrases d'une même voix, grand (30) quand la voix change. */
-.tour { position: relative; padding: 2px 10px 4px 46px; margin-top: 30px; }
-.tour p + p { margin-top: 16px; }
-/* Voix pas encore reconnue : petit espace, 2 + 4 + 10 = 16. */
-.tour.proche { margin-top: 10px; }
-/* Long discours rangé en plusieurs morceaux, même voix : 4 + 12 = 16, la bande de couleur continue, sans répéter le numéro. */
-.tour.suite { margin-top: 0; padding-top: 12px; }
+/* Comme la maquette d'origine : un paragraphe par personne (les phrases se suivent sur la même ligne).
+   Pour revenir à « une phrase par ligne » : voir sauvegarde-avant-2026-12-05-maquette/index.html. */
+.tour { position: relative; padding: 2px 10px 4px 56px; margin-top: 12px; }
+.tour p { display: inline; }
+.tour p + p:before { content: " "; }
+/* Long discours rangé en plusieurs morceaux, même voix : la bande de couleur continue, sans répéter le numéro. */
+.tour.suite { margin-top: 0; padding-top: 0; }
 .suite .voix { font-size: 0; }
 .tour .voix {
-  position: absolute; left: 0; top: 0; bottom: 0; width: 36px;
-  color: #fff; font-size: 27px; line-height: 48px; font-weight: 700; text-align: center;
+  position: absolute; left: 0; top: 0; bottom: 0; width: 42px;
+  color: #fff; font-size: 28px; line-height: 48px; font-weight: 700; text-align: center;
 }
 .tour p {
   font-size: var(--taille); line-height: 1.24; font-weight: 600; letter-spacing: -0.3px;
@@ -125,11 +140,10 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 .v8 .voix { background: #6b4420; }   /* au-delà de 8 voix les couleurs reviennent, le numéro reste unique */
 .v0 .voix { background: #6b645b; }
 .corrige { background: #ffe39a; }
-#fil .coupure { padding: 16px 12px 4px 46px; font-size: 22px; font-weight: 600; font-style: italic; color: var(--passe); }
+#fil .coupure { padding: 16px 12px 4px 56px; font-size: 22px; font-weight: 600; font-style: italic; color: var(--passe); }
 /* Une seule voix : ni couleur ni numéro. Leur place reste libre, pour que le texte ne bouge pas quand une deuxième voix arrive. */
 .une-voix .voix { visibility: hidden; }
-#debut { padding: 0 20px 16px; font-size: 34px; line-height: 1.25; font-weight: 700; }
-#debut p + p { margin-top: 20px; font-size: 24px; font-weight: 600; }
+#debut { padding: 0 20px 16px; font-size: 30px; line-height: 1.3; font-weight: 600; color: var(--passe); }
 
 #message {
   flex: none; background: var(--alerte); color: #000;
@@ -140,17 +154,24 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   flex: none; display: flex; align-items: center; justify-content: space-between;
   height: 76px; padding: 0 10px; border-top: 2px solid #d9cfbd;
 }
-#etat { padding-left: 4px; font-size: 18px; white-space: nowrap; font-weight: 600; color: var(--vert); }
+#etat { padding-left: 8px; font-size: 20px; white-space: nowrap; font-weight: 600; color: var(--vert); }
+/* « Le téléphone n'entend pas » : dans la barre, à gauche de « Arrêter », à la place de « En direct ». */
+#proche {
+  flex: 1 1 auto; min-width: 0; margin-right: 10px; padding: 6px 10px; border-radius: 10px;
+  background: var(--alerte); color: #000; font-size: 18px; line-height: 1.2; font-weight: 700;
+}
 #etat i {
   display: inline-block; width: 14px; height: 14px; border-radius: 50%;
   background: var(--vert); margin-right: 9px;
 }
 #revenir {
-  flex: 1 1 auto; height: 64px; margin-right: 8px; border-radius: 12px;
-  background: var(--vert); color: #fff; font-size: 21px; line-height: 1.2; font-weight: 800; white-space: nowrap;
+  flex: 1 1 auto; height: 56px; margin-right: 10px; border-radius: 10px;
+  background: var(--vert); color: #fff; font-size: 20px; line-height: 1.2; font-weight: 700; white-space: nowrap;
 }
 #revenir svg { width: 18px; height: 18px; margin-right: 7px; vertical-align: -2px; }
 #depuis { display: block; font-size: 17px; font-weight: 600; }
+/* « Parlez ici » : retiré le 5 déc. 2026 pour coller à la maquette d'origine. Le code reste : effacer « display: none » pour le remettre. */
+#montrer, #carte { display: none !important; }
 #montrer {
   flex: none; height: 56px; padding: 0 11px; margin-left: auto; border-radius: 10px;
   border: 2px solid var(--vert); color: var(--vert); font-size: 18px; line-height: 1.1; font-weight: 700;
@@ -158,7 +179,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 #montrer:active { background: #dfeadf; }
 #montrer span { display: block; }
 #arreter {
-  flex: none; height: 56px; padding: 0 14px; margin-left: 8px; border-radius: 10px;
+  flex: none; height: 56px; padding: 0 18px; margin-left: auto; border-radius: 10px;
   border: 2px solid #8b8173; font-size: 20px; font-weight: 600;
 }
 #arreter:active { background: #eadfcb; }
@@ -168,6 +189,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 #repos { flex: none; padding: 12px; border-top: 2px solid #d9cfbd; }
 #repos .ecouter { width: 100%; height: 92px; border-radius: 18px; font-size: 34px; flex-direction: row; }
 #repos .ecouter svg { width: 46px; height: 46px; margin-right: 12px; }
+#repos .ecouter { font-size: 27px; }
+#repos .ecouter span span { display: inline; }
+#repos .ecouter span span + span:before { content: " "; }
 #repos .essais { margin-top: 8px; }
 
 /* En paysage la hauteur est rare : la barre passe sur le côté. */
@@ -194,10 +218,13 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 <div id="app">
 
   <section class="ecran" id="accueil">
-    <p id="consigne" role="alert" hidden></p>
+    <button type="button" class="ecouter"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="8.5" y="2" width="7" height="12" rx="3.5" fill="#fff" stroke="none"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span><span>Écouter</span><span>et transcrire</span></span></button>
+    <div class="mots">
+      <p id="consigne" role="alert">Posez le téléphone au milieu de la table.</p>
+      <p class="discret">Aucun son n’est enregistré par l’app.</p>
+      <div class="essais" role="group" aria-label="Service utilisé" hidden></div>
+    </div>
     <a id="ajouter-cle" href="cles.html" target="_top" hidden>Ajouter ma clé</a>
-    <button type="button" class="ecouter"><svg viewBox="0 0 60 60" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" aria-hidden="true"><rect x="20" y="4" width="20" height="32" rx="10" fill="#fff" stroke="none"/><path d="M11 27a19 19 0 0 0 38 0M30 46v9M20 56h20"/></svg><span>Écouter</span></button>
-    <div class="essais" role="group" aria-label="Service utilisé" hidden></div>
   </section>
 
   <section class="ecran" id="direct" hidden>
@@ -214,12 +241,13 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     </div>
     <div id="barre">
       <span id="etat"><i></i><span id="etat-mot">En direct</span></span>
+      <span id="proche" role="alert" hidden>Le téléphone n’entend pas, rapprochez-le.</span>
       <button id="revenir" type="button" hidden><svg viewBox="0 0 18 18" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v13M3 9.5l6 6 6-6"/></svg>Revenir au direct<span id="depuis" hidden></span></button>
       <button id="montrer" type="button"><span id="montrer-1">Parlez</span><span id="montrer-2">ici</span></button>
       <button id="arreter" type="button"><i></i>Arrêter</button>
     </div>
     <div id="repos" hidden>
-      <button type="button" class="ecouter"><svg viewBox="0 0 60 60" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" aria-hidden="true"><rect x="20" y="4" width="20" height="32" rx="10" fill="#fff" stroke="none"/><path d="M11 27a19 19 0 0 0 38 0M30 46v9M20 56h20"/></svg><span>Écouter</span></button>
+      <button type="button" class="ecouter"><svg viewBox="0 0 60 60" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" aria-hidden="true"><rect x="20" y="4" width="20" height="32" rx="10" fill="#fff" stroke="none"/><path d="M11 27a19 19 0 0 0 38 0M30 46v9M20 56h20"/></svg><span><span>Écouter</span><span>et transcrire</span></span></button>
       <div class="essais" role="group" aria-label="Service utilisé" hidden></div>
     </div>
   </section>
@@ -247,6 +275,13 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   var OUBLI = 600000;             /* sans aucun mot depuis 10 min : arrêter, car le service fait payer le silence */
   var DELAIS = [500, 1000, 2000, 4000, 8000];   /* attente avant chaque nouvel essai de connexion */
   var TOURS_GARDES = 60;          /* au-delà, les plus vieilles phrases sont effacées (vieux téléphone) */
+  var TOURS_PAUSE = 300;          /* pendant une pause de lecture on en garde plus, mais pas sans fin (pause oubliée pendant des heures) */
+  var TOUR_MAX = 4000;            /* un texte sans aucun point est quand même rangé en morceaux, pour que l'affichage reste rapide */
+  /* Réparation automatique : attente avant chaque relance de l'écoute après un arrêt imprévu.
+     Elles s'allongent ; au bout de la liste (5 minutes environ) l'app renonce et laisse le bouton. */
+  var ATTENTES = [1000, 5000, 15000, 30000, 60000, 60000, 60000, 60000];
+  var SAIN = 60000;               /* une minute d'écoute sans souci : la panne est finie, les attentes repartent du début */
+  var MICRO_MAX = 60000;          /* relance automatique : le micro doit répondre en une minute, sinon on laisse le bouton */
 
   function $(id) { return document.getElementById(id); }
   function maintenant() { return new Date().getTime(); }
@@ -362,7 +397,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   }
   /* Pendant la pause, si une correction change la hauteur du texte au-dessus, on remet la lecture au même endroit. */
   function repererLecture() {
-    var haut = defile.getBoundingClientRect().top, i = blocs.length - 1, r = [], b, liste, j;
+    var haut = defile.getBoundingClientRect().top, i = blocs.length - 1, r = [], b, liste, j, lettre;
     if (suit || i < 0) { return r; }
     while (i > 0 && blocs[i - 1].el.getBoundingClientRect().bottom > haut) { i--; }
     b = blocs[i];
@@ -372,10 +407,39 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       if (j < els.length) { r.push(els[j]); }
     });
     r.push(b.el);
-    return r.map(function (el) { return { el: el, haut: el.getBoundingClientRect().top }; });
+    r = r.map(function (el) { return { el: el, haut: el.getBoundingClientRect().top }; });
+    /* Un paragraphe par personne : une correction plus haut fait glisser les mots d'une ligne à l'autre.
+       Le repère le plus sûr est donc la lettre exacte lue en haut de l'écran. */
+    lettre = lettreLue(haut);
+    if (lettre) { r.unshift(lettre); }
+    return r;
+  }
+  function boutDeTexte(noeud, n) {
+    var p = document.createRange();
+    p.setStart(noeud, n); p.setEnd(noeud, Math.min(n + 1, noeud.data.length));
+    return p.getBoundingClientRect().top;
+  }
+  function lettreLue(haut) {
+    var c, x = defile.getBoundingClientRect().left + 70, y;
+    if (!document.caretRangeFromPoint) { return null; }
+    for (y = haut + 4; y < haut + 60; y += 8) {
+      c = document.caretRangeFromPoint(x, y);
+      if (c && c.startContainer.nodeType === 3 && fil.contains(c.startContainer) && c.startContainer.data.length) {
+        return { noeud: c.startContainer, texte: c.startContainer.data, n: c.startOffset, haut: boutDeTexte(c.startContainer, c.startOffset) };
+      }
+    }
+    return null;
   }
   function remettreLecture(reperes) {
-    var i, ecart;
+    var i, ecart, l = reperes[0];
+    if (l && l.noeud) {
+      reperes = reperes.slice(1);
+      if (fil.contains(l.noeud) && l.noeud.data === l.texte) {
+        ecart = boutDeTexte(l.noeud, l.n) - l.haut;
+        if (Math.abs(ecart) >= 1) { defiler(defile.scrollTop + ecart); }
+        return;
+      }
+    }
     for (i = 0; i < reperes.length; i++) {
       if (fil.contains(reperes[i].el)) {
         ecart = reperes[i].el.getBoundingClientRect().top - reperes[i].haut;
@@ -514,22 +578,26 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   }
 
   /* Ajoute un bout à une liste de tours : à la suite si c'est la même voix, sinon nouveau tour. */
-  function ajouter(liste, voix, texte) {
-    var d = liste.length ? liste[liste.length - 1] : null, suite, long;
+  function ajouter(liste, voix, texte, brouillon) {
+    var d = liste.length ? liste[liste.length - 1] : null, suite, long, force;
     function phraseFinie() { return finPhrase(propre(d.t).split(' ').pop(), propre(texte).split(' ')[0]); }
     if (d && d.coupure) { d = null; }
     if (d) {
       /* très long discours : rangé en plusieurs tours, entre deux phrases ; à l'écran cela ne se voit pas (classe « suite ») */
-      long = d.t.length > 400 && phraseFinie();
+      /* Jamais sur un brouillon : un paragraphe par personne, un découpage qui va et vient ferait sauter les mots d'une ligne à l'autre. */
+      long = !brouillon && d.t.length > 1200 && phraseFinie();
+      /* aucun point depuis très longtemps : on coupe quand même, entre deux mots */
+      force = !brouillon && d.t.length > TOUR_MAX && /^\s+[0-9A-Za-zÀ-ÿŒœ]/.test(texte);
       suite = vraieVoix(d.v) === vraieVoix(voix) && !long;
       /* Voix pas encore reconnue au milieu d'une phrase : c'est la même personne qui continue. Sans cela, la ligne sauterait. */
-      if (!suite && (!vraieVoix(voix) || !vraieVoix(d.v)) && !phraseFinie()) {
+      if (!suite && (!vraieVoix(voix) || !vraieVoix(d.v)) && (brouillon || !phraseFinie())) {
         suite = true;
         if (/\S/.test(texte)) { d.v = vraieVoix(d.v) || voix; }
       }
       /* ponctuation, ou fin d'un mot coupé en deux : reste avec le mot */
       if (/^[\s.,;:!?…»)]*$/.test(texte)) { suite = true; }
       else if (/[A-Za-zÀ-ÿœŒ]$/.test(d.t) && /^[A-Za-zÀ-ÿœŒ'’]/.test(texte)) { suite = true; }
+      if (force) { suite = false; }
       if (suite) {     /* « …riz.Moi » : l'espace oublié entre deux phrases est remis */
         d.t += (/[a-zß-öø-ÿœ]{2}[.!?…]$/.test(d.t) && /^[A-ZÀ-ÞŒ]/.test(texte) ? ' ' : '') + texte;
         return;
@@ -623,8 +691,19 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     }
   }
 
+  /* Une erreur d'affichage ne doit pas figer le texte pour toujours : on redessine tout d'après ce qui est gardé ;
+     si cela échoue encore, on repart d'une page blanche et l'écoute continue. */
   function rendre(tout) {
-    var debut = Math.max(0, tours.length - 1), voulus = [], lecture, i, t, b, n, surs = 0;
+    try { dessiner(tout); }
+    catch (e) {
+      signaler(e);
+      try { fil.innerHTML = ''; blocs = []; dessiner(true); }
+      catch (e2) { signaler(e2); viderTexte(); }
+    }
+  }
+  function signaler(e) { if (window.console && console.error) { console.error(e); } }
+  function dessiner(tout) {
+    var debut = Math.max(0, tours.length - 1), voulus = [], lecture, i, t, b, n, surs = 0, garde;
     clearTimeout(rendu); rendu = null;
     lecture = repererLecture();
     if (tours.length) {
@@ -632,7 +711,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       voulus.push({ v: t.v, t: t.t, coupure: t.coupure });
       if (!t.coupure) { surs = propre(t.t).split(' ').length; }
     }
-    for (i = 0; i < provisoires.length; i++) { ajouter(voulus, provisoires[i].v, provisoires[i].t); }
+    for (i = 0; i < provisoires.length; i++) { ajouter(voulus, provisoires[i].v, provisoires[i].t, true); }
     n = debut + voulus.length;
     if (n && $('debut')) { enlever($('debut')); }
     if (!plusieurs) { compterVoix(voulus); }
@@ -654,10 +733,16 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       ecrire(b, propre(voulus[i].t), i ? 0 : surs);
       etiqueter(b, voulus[i], i ? voulus[i - 1] : tours[debut - 1], i === voulus.length - 1);
     }
-    if (suit && tours.length > TOURS_GARDES) {     /* jamais pendant une pause : la personne est peut-être en train de les lire */
+    /* Pendant une pause la personne est peut-être en train de les lire : on en garde bien plus, mais pas sans fin. */
+    garde = suit ? TOURS_GARDES : TOURS_PAUSE;
+    if (tours.length > garde) {
       n = fil.offsetHeight;
-      while (tours.length > TOURS_GARDES) { enlever(blocs.shift().el); tours.shift(); }
-      ancienBas -= n - fil.offsetHeight;
+      while (tours.length > garde) {
+        b = blocs.shift(); tours.shift();
+        if (b.ps) { phrasesAvant -= b.ps.length; }
+        enlever(b.el);
+      }
+      if (suit) { ancienBas -= n - fil.offsetHeight; }
     }
     remettreLecture(lecture);
     suivre(true);
@@ -735,7 +820,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   function ecrireDebut() {     /* avant les premiers mots */
     var debut = document.createElement('div');
     debut.id = 'debut';
-    ['Posez le téléphone entre vous.', 'L’app n’enregistre rien.'].forEach(function (t) {
+    ['Le téléphone écoute. Le texte va s’écrire ici.'].forEach(function (t) {
       var p = document.createElement('p');
       p.textContent = t;
       debut.appendChild(p);
@@ -805,13 +890,24 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   function preparerContexte() {
     /* Doit se passer dans le toucher du bouton, sinon iOS laisse le son endormi. */
     contexte = new Contexte();
-    if (contexte.resume) { contexte.resume(); }
+    reveiller();
+    /* Appel, Siri, alarme : iOS endort le son. On le réveille dès qu'il le signale ; sinon la surveillance s'en charge. */
+    contexte.onstatechange = function () { if (mode === 'ecoute' && contexte && contexte.state !== 'running') { reveiller(); } };
+  }
+  function reveiller() {
+    var p;
+    try { p = contexte.resume && contexte.state !== 'closed' && contexte.resume(); } catch (e) { p = null; }
+    if (p && p['catch']) { p['catch'](function () { /* refusé sans toucher : la surveillance le verra (pas de son) */ }); }
+  }
+  function fermerContexte() {
+    if (contexte) { contexte.onstatechange = null; if (contexte.close) { try { contexte.close(); } catch (e) { /* déjà fermé */ } } }
+    contexte = null;
   }
   function brancherMicro(f) {
     var piste = f.getAudioTracks()[0];
     flux = f;
     convertir = null; rempli = 0; muetDepuis = 0;
-    if (contexte.state !== 'running' && contexte.resume) { contexte.resume(); }
+    if (contexte.state !== 'running') { reveiller(); }
     source = contexte.createMediaStreamSource(f);
     /* Coupe-bas doux : 50 Hz nettement affaibli, 200 Hz et plus presque intacts. */
     coupeBas = contexte.createBiquadFilter();
@@ -822,16 +918,22 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     noeud.onaudioprocess = function (e) {
       var t = e.inputBuffer, s, i;
       if (mode !== 'ecoute') { return; }
-      dernierSon = maintenant();
-      if (!convertir || t.sampleRate !== frequenceLue) {    /* la fréquence réelle, lue et non supposée */
-        frequenceLue = t.sampleRate;
-        convertir = creerReechantillonneur(frequenceLue, FREQUENCE);
+      try {
+        if (!convertir || t.sampleRate !== frequenceLue) {    /* la fréquence réelle, lue et non supposée */
+          frequenceLue = t.sampleRate;
+          convertir = creerReechantillonneur(frequenceLue, FREQUENCE);
+        }
+        s = convertir(t.getChannelData(0));
+        for (i = 0; i < s.length; i++) {
+          morceau[rempli++] = s[i];
+          if (rempli === MORCEAU) { envoyerSon(morceau); morceau = new Int16Array(MORCEAU); rempli = 0; }
+        }
+        dernierSon = maintenant();
+      } catch (x) {     /* son illisible : on repart d'un convertisseur neuf ; si cela dure, la surveillance relance le micro */
+        signaler(x); convertir = null; rempli = 0;
       }
-      s = convertir(t.getChannelData(0));
-      for (i = 0; i < s.length; i++) {
-        morceau[rempli++] = s[i];
-        if (rempli === MORCEAU) { envoyerSon(morceau); morceau = new Int16Array(MORCEAU); rempli = 0; }
-      }
+      /* La surveillance elle-même s'est arrêtée (minuterie perdue au retour d'une veille) : on la remet. */
+      if (ronde !== null && maintenant() - derniereRonde > 10000) { clearInterval(ronde); ronde = setInterval(veiller, 1000); veiller(); }
     };
     source.connect(coupeBas);
     coupeBas.connect(noeud);
@@ -839,17 +941,25 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     if (piste) { piste.onended = function () { if (mode === 'ecoute' && flux === f) { interrompre(); } }; }
     dernierSon = maintenant();
   }
-  function couperMicro() {
+  /* garder : arrêt imprévu, l'app va repartir seule. Le moteur de son, réveillé par le toucher du bouton, est gardé :
+     sous iOS, en créer un neuf sans toucher risque de rester endormi. */
+  function couperMicro(garder) {
     if (noeud) { noeud.onaudioprocess = null; try { noeud.disconnect(); coupeBas.disconnect(); source.disconnect(); } catch (e) { /* déjà coupé */ } }
-    if (flux) { flux.getTracks().forEach(function (p) { p.onended = null; p.stop(); }); }
-    if (contexte && contexte.close) { try { contexte.close(); } catch (e2) { /* déjà fermé */ } }
-    noeud = coupeBas = source = flux = contexte = null;
+    if (flux) { try { flux.getTracks().forEach(function (p) { p.onended = null; p.stop(); }); } catch (e2) { /* déjà arrêté */ } }
+    noeud = coupeBas = source = flux = null;
+    if (!garder) { fermerContexte(); }
   }
 
   /* ===== Les deux services =====
      Chacun reçoit (clé, suite) et rend { envoyer, fermer, veiller }.
      suite.pret() : il écoute ; suite.vie() : il a répondu quelque chose ;
      suite.perdu() : connexion tombée, on réessaiera ; suite.refus(raison) : inutile de réessayer. */
+
+  /* Un message que le code ne sait pas lire ne doit pas arrêter le texte en silence : au 5e, on refait la connexion. */
+  function prudent(f, finir) {
+    var n = 0;
+    return function (e) { try { f(e); } catch (x) { signaler(x); if (++n >= 5) { finir('perdu'); } } };
+  }
 
   function enBase64(son) {
     return btoa(String.fromCharCode.apply(null, new Uint8Array(son.buffer, son.byteOffset, son.byteLength)));
@@ -868,6 +978,8 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   function ouvrirElevenLabs(laCle, suite) {
     var ws = null, fini = false, attente = [], partiel = [], vus = {};
     var REFUS = { auth_error: 'cle', unaccepted_terms: 'service', quota_exceeded: 'credit', invalid_request: 'service', input_error: 'service', chunk_size_exceeded: 'service' };
+    /* Fins de session et pannes passagères : on rouvre une connexion (durée maximale d'une session : non chiffrée dans la documentation). */
+    var PASSAGER = { session_time_limit_exceeded: 1, rate_limited: 1, queue_overflow: 1, resource_exhausted: 1, transcriber_error: 1 };
 
     function finir(quoi, raison) {
       if (fini) { return; }
@@ -963,7 +1075,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       default:
         if (d.error || REFUS[d.message_type]) { detailler('ElevenLabs', laCle, e.data); }
         if (REFUS[d.message_type]) { finir('refus', REFUS[d.message_type]); }
-        else if (d.error && d.message_type !== 'commit_throttled') { finir('perdu'); }
+        else if (PASSAGER[d.message_type] || (d.error && d.message_type !== 'commit_throttled')) { finir('perdu'); }
       }
     }
     function connecter(jeton) {
@@ -972,7 +1084,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
           '&token=' + encodeURIComponent(jeton) + '&language_code=fr&audio_format=pcm_16000' +
           '&commit_strategy=vad&diarize=true&keepalive_interval_ms=3000');
       } catch (e) { finir('perdu'); return; }
-      ws.onmessage = recevoir;
+      ws.onmessage = prudent(recevoir, finir);
       ws.onerror = ws.onclose = function () { finir('perdu'); };
     }
 
@@ -1038,7 +1150,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       demanderSigne();     /* la réponse (« pong ») arrive quand le service écoute vraiment */
     };
     ws.onerror = ws.onclose = function () { finir('perdu'); };
-    ws.onmessage = function (e) {
+    ws.onmessage = prudent(function (e) {
       var d, i, j, c, definitifs = [], essais = [];
       if (fini) { return; }
       try { d = JSON.parse(e.data); } catch (x) { return; }
@@ -1060,7 +1172,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
         (j.is_final ? definitifs : essais).push({ v: j.speaker || null, t: j.text || '' });
       }
       suite.texte(definitifs, essais);
-    };
+    }, finir);
     return {
       patience: 10000,
       envoyer: function (son) { ws.send(son.buffer); return ws.bufferedAmount; },
@@ -1103,20 +1215,28 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     clearTimeout(reprise); reprise = null;
     pret = false;
     derniereVie = maintenant();
-    lien = SERVICES[s].ouvrir(lire(s), {
-      pret: pourMoi(connecte),
-      vie: pourMoi(function () { derniereVie = maintenant(); }),
-      texte: pourMoi(recevoirTexte),
-      fusion: pourMoi(fusionner),
-      perdu: pourMoi(perdu),
-      refus: pourMoi(refuse)
-    });
+    lien = null;
+    /* La clé a disparu en cours de route (Safari a vidé ses données) : on le dit, au lieu de tourner à vide. */
+    if (!s) { terminer(''); montrerAccueil(''); return; }
+    try {
+      lien = SERVICES[s].ouvrir(lire(s), {
+        pret: pourMoi(connecte),
+        vie: pourMoi(function () { derniereVie = maintenant(); }),
+        texte: pourMoi(recevoirTexte),
+        fusion: pourMoi(fusionner),
+        perdu: pourMoi(perdu),
+        refus: pourMoi(refuse)
+      });
+    } catch (e) {     /* ouverture impossible : traitée comme une coupure, avec un nouvel essai plus tard */
+      signaler(e); lien = null; perdu();
+    }
   }
   function connecte() {
     var garde = attenteSon, i, moi = numeroLien;
     if (pret) { return; }
     nouvelleSession(trou);
     pret = true; dejaPret = true; trou = false;
+    /* dernierMot repart (conseil « rapprochez-le ») ; le compte des 10 minutes de silence payé (muet), lui, continue. */
     pretDepuis = dernierMot = maintenant();
     attenteSon = [];
     alerter('');
@@ -1125,9 +1245,10 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   function perdu() {
     if (mode !== 'ecoute') { return; }
     numeroLien++;
-    if (lien) { lien.fermer(); lien = null; }
+    if (lien) { try { lien.fermer(); } catch (e) { signaler(e); } lien = null; }
     if (pret) { trou = true; }
     pret = false;
+    if (!choix()) { connecter(); return; }     /* plus de clé : connecter() le dit et arrête */
     alerter(navigator.onLine === false ? 'Pas d’Internet.'
       : (echecs >= 3 && !dejaPret ? SERVICES[choix()].nom + ' ne répond pas.' + (deuxEssais() ? ' Arrêtez, puis touchez « ' + autre() + ' ».' : '')
       : 'Coupure, ça revient…'));
@@ -1146,35 +1267,47 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 
   /* ===== Surveillance, une fois par seconde ===== */
   var ronde = null, derniereRonde = 0, dernierMot = 0, silence = false;
+  var muet = 0;     /* temps de connexion écoulé sans un mot : c'est lui qui est payé pour rien */
 
   function motEntendu() {
-    dernierMot = maintenant();
+    dernierMot = maintenant(); muet = 0;
     if (silence) { alerter(''); }
   }
   function veiller() {
     var t = maintenant(), ecart = t - derniereRonde, piste = flux && flux.getAudioTracks()[0];
     derniereRonde = t;
-    /* Le téléphone a dormi (écran éteint, appel), ou le micro ne donne plus rien. */
-    if (ecart > 5000 || t - dernierSon > 4000) { interrompre(); return; }
+    /* Le téléphone a dormi (écran éteint, appel) ou son horloge a sauté : après 10 minutes d'absence on ne repart pas seul. */
+    if (ecart > 5000 || ecart < -1000) {
+      if (ecart >= OUBLI) { terminer('Écoute arrêtée.'); } else { interrompre(); }
+      return;
+    }
+    /* Le micro ne donne plus rien : l'app repart seule (voir « Réparation automatique »). */
+    if (t - dernierSon > 4000) { interrompre(); return; }
     if (piste && piste.muted) { muetDepuis = muetDepuis || t; if (t - muetDepuis > 2000) { interrompre(); return; } }
     else { muetDepuis = 0; }
-    if (t - dernierMot > OUBLI) { terminer('Arrêté après 10 minutes de silence.'); return; }
+    /* Compté seulement quand le service écoute, et jamais remis à zéro par une reconnexion :
+       une connexion qui tombe et revient sans cesse ne repousse plus l'arrêt. */
+    if (pret) { muet += Math.max(0, ecart); }
+    if (muet > OUBLI) { terminer('Arrêté après 10 minutes de silence.'); return; }
     if (lien) {
       if (t - derniereVie > lien.patience) { perdu(); return; }
       lien.veiller(t);
     }
     if (pret) {
       if (echecs && t - pretDepuis > 10000) { echecs = 0; }
+      if (pannes && t - pretDepuis > SAIN) { pannes = 0; }
       if (!silence && t - dernierMot > SILENCE) {
-        alerter('Rapprochez le téléphone.');
-        silence = true;
+        silence = true;     /* « Le téléphone n'entend pas » : dans la barre, à gauche de « Arrêter » */
+        montrerEtat();
+        suivre(true);
       }
     }
   }
 
   /* ===== Écrans et messages ===== */
   function montrerEtat() {
-    etat.hidden = !suit || !message.hidden;
+    $('proche').hidden = !silence || !suit || !message.hidden;
+    etat.hidden = !suit || !message.hidden || silence;
     $('etat-mot').textContent = pret ? 'En direct' : 'Connexion…';
   }
   function alerter(phrase) {
@@ -1207,8 +1340,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     else if (sansCle && surMac) { phrase = 'Il manque une clé.'; }
     else if (sansCle) { phrase = 'Il manque le lien de préparation.'; }
     accueil.className = 'ecran' + (phrase ? ' refus' : '') + (sansCle || !microPossible ? ' sans-bouton' : '');
-    $('consigne').textContent = propre(phrase || '');
-    $('consigne').hidden = !phrase;
+    $('consigne').textContent = propre(phrase || 'Posez le téléphone au milieu de la table.');
     $('ajouter-cle').hidden = !(sansCle && surMac);
     direct.hidden = true; accueil.hidden = false;
     montrerEssais();
@@ -1220,45 +1352,75 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 
   /* ===== Démarrer, arrêter ===== */
   var tentative = 0, verrou = null;
+  /* ===== Réparation automatique =====
+     voulu : la personne a touché « Écouter » et n'a pas arrêté. Tant que c'est vrai, un arrêt imprévu (micro muet,
+     téléphone endormi, erreur) est suivi d'une relance, sans toucher : l'écran « Écoute arrêtée » et son bouton restent
+     visibles pendant l'attente, donc un toucher marche toujours. Arrêter, un refus de clé ou de crédit, 10 minutes de
+     silence : là, on ne repart pas seul. */
+  var voulu = false, seule = false, relance = null, pannes = 0, cacheDepuis = 0, gardeMicro = null;
+  var fautes = [], remises = 0;
 
-  function demarrer() {
-    var moi = ++tentative;
+  /* auto === true : relance automatique. Un toucher donne un événement, donc autre chose que « true ». */
+  function demarrer(auto) {
+    var moi, garder;
     if (mode === 'ecoute') { return; }
-    if (!choix() || !microPossible) { montrerAccueil(''); return; }
-    mode = 'ecoute';
-    viderTexte();     /* le texte de la fois d'avant disparaît ici */
-    lien = null; pret = dejaPret = trou = silence = false; echecs = 0; attenteSon = [];
+    auto = auto === true;
+    clearTimeout(relance); relance = null;
+    if (!choix() || !microPossible) { voulu = false; fermerContexte(); montrerAccueil(''); return; }
+    if (auto && document.hidden) { return; }     /* écran éteint entre-temps : le retour à l'écran relancera */
+    moi = ++tentative;
+    garder = auto && tours.length > 0;           /* relance : le texte reste, la reprise dira qu'il manque un passage */
+    mode = 'ecoute'; voulu = true; seule = auto;
+    if (!auto) { pannes = remises = muet = 0; fautes = []; }
+    if (!garder) { viderTexte(); }     /* le texte de la fois d'avant disparaît ici */
+    lien = null; pret = dejaPret = silence = false; trou = garder; echecs = 0; attenteSon = [];
     accueil.hidden = true; direct.hidden = false;
     afficherBarre(true);
     message.hidden = true;
-    ecrireDebut();
-    montrerCarte(false);
-    reglerSuivi(true);
-    preparerContexte();
+    if (garder) { alerter(''); }
+    else {
+      ecrireDebut();
+      montrerCarte(false);
+      reglerSuivi(true);
+    }
+    try {
+      /* Relance : on reprend le moteur de son déjà réveillé par le toucher d'origine ; après 4 relances ratées de suite, un neuf. */
+      if (auto && contexte && contexte.state !== 'closed' && pannes < 5) { reveiller(); } else { fermerContexte(); preparerContexte(); }
+    } catch (e) { rater(e); return; }
     garderAllume();
+    /* Sans toucher, iOS peut reposer la question du micro : si personne n'y répond, on laisse le bouton. */
+    if (auto) { gardeMicro = setTimeout(function () { if (moi === tentative && mode === 'ecoute' && !flux) { terminer('Écoute arrêtée.'); } }, MICRO_MAX); }
     navigator.mediaDevices.getUserMedia({ audio: MICRO, video: false }).then(function (f) {
       if (moi !== tentative || mode !== 'ecoute') { f.getTracks().forEach(function (p) { p.stop(); }); return; }
+      clearTimeout(gardeMicro); gardeMicro = null;
       brancherMicro(f);
       derniereRonde = dernierMot = maintenant();
+      clearInterval(ronde);
       ronde = setInterval(veiller, 1000);
       connecter();
     })['catch'](function (e) {
       if (moi !== tentative || mode !== 'ecoute') { return; }
-      terminer(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')
-        ? 'Micro bloqué. Recommencez, puis « Autoriser ».'
-        : 'Micro déjà pris par une autre app.');
+      rater(e);
     });
   }
-  /* Coupe tout de suite le micro et la connexion. Le texte reste à l'écran. */
-  function terminer(phrase) {
-    if (mode !== 'ecoute') { return; }
+  function rater(e) {
+    var bloque = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+    /* Relance ratée : on réessaiera plus tard. Micro refusé sans toucher : seul le bouton peut le rouvrir. */
+    if (seule && !bloque) { interrompre(); return; }
+    terminer(seule ? 'Écoute arrêtée.' : bloque ? 'Micro bloqué. Recommencez, puis « Autoriser ».' : 'Micro déjà pris par une autre app.');
+  }
+  /* Coupe tout de suite le micro et la connexion. Le texte reste à l'écran.
+     imprevu : la personne n'a rien demandé, l'app pourra repartir seule. Sinon elle ne repartira qu'au toucher. */
+  function terminer(phrase, imprevu) {
+    if (!imprevu) { voulu = false; clearTimeout(relance); relance = null; }
+    if (mode !== 'ecoute') { if (!voulu) { fermerContexte(); } return; }
     mode = 'repos';
     tentative++; numeroLien++;
-    clearInterval(ronde); clearTimeout(reprise); ronde = reprise = null;
-    couperMicro();
-    if (lien) { lien.fermer(); lien = null; }
+    clearInterval(ronde); clearTimeout(reprise); clearTimeout(gardeMicro); ronde = reprise = gardeMicro = null;
+    couperMicro(voulu);
+    if (lien) { try { lien.fermer(); } catch (e) { signaler(e); } lien = null; }
     pret = false; attenteSon = [];
-    if (verrou) { verrou.release(); verrou = null; }
+    if (verrou) { try { verrou.release(); } catch (e2) { /* déjà rendu */ } verrou = null; }
     montrerCarte(false);
     figerProvisoires();
     rendre();
@@ -1268,7 +1430,37 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     alerter(phrase || '');
     suivre(false);
   }
-  function interrompre() { terminer('Écoute arrêtée.'); }
+  /* Arrêt imprévu : tout est coupé (plus rien n'est payé), puis l'app repart seule après une attente qui s'allonge. */
+  function interrompre() {
+    if (mode !== 'ecoute') { return; }
+    terminer('Écoute arrêtée.', true);
+    prevoirRelance();
+  }
+  /* attente donnée : retour à l'écran, ce n'est pas une panne de plus. */
+  function prevoirRelance(attente) {
+    if (!voulu || mode === 'ecoute' || relance !== null || document.hidden) { return; }
+    if (attente === undefined) {
+      if (pannes >= ATTENTES.length) { voulu = false; fermerContexte(); return; }     /* trop de pannes de suite : on laisse le bouton */
+      attente = ATTENTES[pannes++];
+    }
+    relance = setTimeout(function () { relance = null; demarrer(true); }, attente);
+  }
+  /* Erreurs du programme que rien n'a rattrapées : 5 en une minute pendant l'écoute, on remet tout à neuf
+     (affichage redessiné, micro et connexion relancés). Deux fois au plus par écoute, pour ne pas tourner en rond. */
+  function noterFaute() {
+    var t = maintenant();
+    fautes.push(t);
+    if (fautes.length > 5) { fautes.shift(); }
+    if (mode !== 'ecoute' || fautes.length < 5 || t - fautes[0] > 60000 || remises >= 2) { return; }
+    remises++; fautes = [];
+    setTimeout(function () {
+      if (mode !== 'ecoute') { return; }
+      fil.innerHTML = ''; blocs = [];
+      interrompre();
+    }, 0);
+  }
+  window.addEventListener('error', noterFaute);
+  window.addEventListener('unhandledrejection', noterFaute);
 
   /* Téléphones récents seulement. Sous iOS 12 rien de sûr n'existe : voir le README (verrouillage automatique). */
   function garderAllume() {
@@ -1282,9 +1474,22 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   Array.prototype.forEach.call(document.querySelectorAll('.ecouter'), function (b) {
     b.addEventListener('click', demarrer);
   });
-  $('arreter').addEventListener('click', function () { terminer(''); });
+  /* Comme la maquette d'origine : « Arrêter » ramène à l'accueil et efface le texte. */
+  $('arreter').addEventListener('click', function () { terminer(''); viderTexte(); montrerAccueil(''); });
   /* Écran verrouillé, appel, autre application : iOS coupe le micro. On arrête proprement, le message attend le retour. */
-  document.addEventListener('visibilitychange', function () { if (document.hidden) { interrompre(); } });
+  /* Au retour, si l'absence a duré moins de 10 minutes, l'écoute repart seule ; sinon le bouton attend. */
+  document.addEventListener('visibilitychange', function () {
+    var absence;
+    if (document.hidden) {
+      if (voulu && !cacheDepuis) { cacheDepuis = maintenant(); }
+      clearTimeout(relance); relance = null;
+      interrompre();
+    } else if (voulu && mode !== 'ecoute') {
+      absence = cacheDepuis ? maintenant() - cacheDepuis : 0;
+      cacheDepuis = 0;
+      if (absence >= OUBLI || absence < 0) { voulu = false; fermerContexte(); } else { prevoirRelance(300); }
+    } else { cacheDepuis = 0; }
+  });
   /* Page fermée ou quittée : rien ne reste, même si Safari la remontre avec « Précédent ». */
   window.addEventListener('pagehide', function () { terminer(''); viderTexte(); montrerAccueil(''); });
   window.addEventListener('hashchange', function () {
