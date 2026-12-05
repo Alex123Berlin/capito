@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <!-- La page ne peut parler qu'à ElevenLabs, à personne d'autre. « wss: » est écrit en entier : Safari 12 l'exige. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src https://api.elevenlabs.io wss://api.elevenlabs.io; base-uri 'none'; form-action 'none'">
+<!-- À changer à chaque dépôt sur GitHub : un téléphone qui a une autre version propose « Mettre à jour » sur l'accueil. -->
+<meta name="capito-version" content="5 décembre 2026, version 2">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -71,6 +73,12 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 #accueil.refus .mots { order: -1; margin-bottom: 32px; }
 #accueil.refus .mots p { margin-top: 0; max-width: 310px; }
 #accueil.refus .discret { display: none; }
+/* 5 déc. 2026 (demande) : cadre « Nouvelle version », comme dans À voix haute. */
+#maj { margin: 22px auto 0; max-width: 320px; padding: 14px 16px 16px; border: 2px solid #d9cfbd; border-radius: 16px; background: #fff; text-align: left; }
+#maj h2 { font-size: 20px; margin: 0 0 4px; }
+#accueil .mots #maj p { font-size: 18px; margin: 0 0 12px; color: var(--encre); }
+#mettre-a-jour { width: 100%; height: 50px; border: 0; border-radius: 12px; background: var(--vert); color: #fff; font: inherit; font-size: 19px; font-weight: 700; cursor: pointer; }
+#mettre-a-jour:active { background: #0c3c2b; }
 .paysage #accueil { flex-direction: row; text-align: left; }
 .paysage #accueil .ecouter { width: 280px; height: 280px; }
 .paysage #accueil .mots { margin-left: 36px; width: 270px; }
@@ -136,7 +144,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 .corrige { background: #ffe39a; }
 #fil .coupure { padding: 16px 12px 4px 56px; font-size: 22px; font-weight: 600; font-style: italic; color: var(--passe); }
 /* Une seule voix : ni couleur ni numéro. Leur place reste libre, pour que le texte ne bouge pas quand une deuxième voix arrive. */
-.une-voix .voix { visibility: hidden; }
+/* 5 déc. 2026 (demande : « exactement comme la maquette ») : la bande de couleur et le numéro sont toujours là, même avec une seule voix. */
 #debut { padding: 0 20px 16px; font-size: 30px; line-height: 1.3; font-weight: 600; color: var(--passe); }
 
 #message {
@@ -178,6 +186,12 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 }
 #arreter:active { background: #eadfcb; }
 #arreter i { display: inline-block; width: 14px; height: 14px; background: var(--encre); margin-right: 9px; }
+/* Écoute arrêtée à la main : le même bouton devient « Écouter », en vert. */
+#arreter.reprendre { background: var(--vert); border-color: var(--vert); color: #fff; font-weight: 700; }
+#arreter.reprendre i { display: none; }
+#arreter.reprendre:active { background: #0c3c2b; }
+#etat.arrete { color: var(--passe); }
+#etat.arrete i { background: var(--passe); }
 
 /* Écoute arrêtée : le texte reste, un grand bouton pour repartir. */
 #repos { flex: none; padding: 12px; border-top: 2px solid #d9cfbd; }
@@ -211,8 +225,13 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   <section class="ecran" id="accueil">
     <button type="button" class="ecouter"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="8.5" y="2" width="7" height="12" rx="3.5" fill="#fff" stroke="none"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span><span>Écouter</span><span>et transcrire</span></span></button>
     <div class="mots">
-      <p id="consigne" role="alert">Posez le téléphone au milieu de la table.</p>
+      <p id="consigne" role="alert" hidden></p>
       <p class="discret">Aucun son n’est enregistré par l’app.</p>
+      <div id="maj" hidden>
+        <h2>Nouvelle version</h2>
+        <p>Une nouvelle version de l’app est prête.</p>
+        <button type="button" id="mettre-a-jour">Mettre à jour</button>
+      </div>
     </div>
     <a id="ajouter-cle" href="cles.html" target="_top" hidden>Ajouter ma clé</a>
   </section>
@@ -539,7 +558,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   function filtrerBruits(definitifs, essais) {
     var tout = restes.concat(definitifs, essais), combien = restes.length + definitifs.length, texte = '', limite = 0,
         coupes = [], re = /\[[^\[\]]{0,60}\]|\([^()]{0,60}\)|[\[(][^\[\]()]{0,60}$/g, r = { definitifs: [], essais: [] },
-        m, i, j, k, a, z, p, ferme, avant, dernier, pos = 0, garde, retenu;
+        m, i, j, k, a, z, p, ferme, avant, dernier, pos = 0, garde, retenu, alinea = false;
     for (i = 0; i < tout.length; i++) { texte += tout[i].t; if (i < combien) { limite = texte.length; } }
     restes = [];
     while ((m = re.exec(texte))) {
@@ -557,19 +576,21 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     }
     for (i = 0; i < tout.length; i++) {
       garde = retenu = '';
+      if (tout[i].alinea) { alinea = true; }     /* un nouveau paragraphe commence ici (même si ce premier bout n'était qu'un bruit) */
       for (j = 0; j < tout[i].t.length; j++, pos++) {
         for (k = 0; k < coupes.length && !(pos >= coupes[k].a && pos < coupes[k].z); k++) { /* ce signe est-il dans un bruit ? */ }
         if (k === coupes.length) { garde += tout[i].t.charAt(j); } else if (coupes[k].attend) { retenu += tout[i].t.charAt(j); }
       }
       if (i < combien && retenu) { restes.push({ v: tout[i].v, t: retenu }); }
-      if (garde) { (i < combien ? r.definitifs : r.essais).push({ v: tout[i].v, t: garde }); }
+      if (garde) { (i < combien ? r.definitifs : r.essais).push({ v: tout[i].v, t: garde, alinea: alinea }); alinea = false; }
     }
     return r;
   }
 
   /* Ajoute un bout à une liste de tours : à la suite si c'est la même voix, sinon nouveau tour. */
-  function ajouter(liste, voix, texte, brouillon) {
-    var d = liste.length ? liste[liste.length - 1] : null, suite, long, force;
+  /* alinea : début d'une nouvelle prise de parole (le service a entendu une pause). Même voix : nouveau paragraphe, avec un espace. */
+  function ajouter(liste, voix, texte, brouillon, alinea) {
+    var d = liste.length ? liste[liste.length - 1] : null, suite, long, force, pause = false;
     function phraseFinie() { return finPhrase(propre(d.t).split(' ').pop(), propre(texte).split(' ')[0]); }
     if (d && d.coupure) { d = null; }
     if (d) {
@@ -584,6 +605,8 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
         suite = true;
         if (/\S/.test(texte)) { d.v = vraieVoix(d.v) || voix; }
       }
+      /* Nouvelle prise de parole après une pause, phrase d'avant finie : nouveau paragraphe, même pour la même voix (demande du 5 déc. 2026). */
+      if (alinea && /[.!?…»"”]\s*$/.test(d.t)) { suite = false; pause = true; }
       /* ponctuation, ou fin d'un mot coupé en deux : reste avec le mot */
       if (/^[\s.,;:!?…»)]*$/.test(texte)) { suite = true; }
       else if (/[A-Za-zÀ-ÿœŒ]$/.test(d.t) && /^[A-Za-zÀ-ÿœŒ'’]/.test(texte)) { suite = true; }
@@ -593,7 +616,8 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
         return;
       }
     }
-    if (/\S/.test(texte)) { liste.push({ v: voix, t: texte }); }
+    /* Paragraphe visible seulement après une vraie pause ; un très long discours coupé en morceaux reste d'un seul tenant à l'écran. */
+    if (/\S/.test(texte)) { liste.push(pause ? { v: voix, t: texte, alinea: true } : { v: voix, t: texte }); }
   }
   function propre(t) {
     return t.replace(/\s+/g, ' ').replace(/^ | $/g, '').replace(/ ([.,])(?= |$)/g, '$1').replace(/ ([?!:;»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
@@ -671,7 +695,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   }
   function etiqueter(b, tour, precedent, actuel) {
     var n = numeroDe(tour.v), avant = precedent && !precedent.coupure ? vraieVoix(precedent.v) : null,
-        lien = avant === null ? '' : avant === vraieVoix(tour.v) ? ' suite' : !avant || !n ? ' proche' : '',
+        lien = avant === null ? '' : avant === vraieVoix(tour.v) ? (tour.alinea ? '' : ' suite') : !avant || !n ? ' proche' : '',
         classe = 'tour v' + (n ? (n - 1) % 8 + 1 : 0) + lien + (actuel ? ' actuel' : '');
     if (b.el.className !== classe) { b.el.className = classe; }
     if (b.numero !== n) {
@@ -698,10 +722,10 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     lecture = repererLecture();
     if (tours.length) {
       t = tours[debut];
-      voulus.push({ v: t.v, t: t.t, coupure: t.coupure });
+      voulus.push({ v: t.v, t: t.t, coupure: t.coupure, alinea: t.alinea });
       if (!t.coupure) { surs = propre(t.t).split(' ').length; }
     }
-    for (i = 0; i < provisoires.length; i++) { ajouter(voulus, provisoires[i].v, provisoires[i].t, true); }
+    for (i = 0; i < provisoires.length; i++) { ajouter(voulus, provisoires[i].v, provisoires[i].t, true, provisoires[i].alinea); }
     n = debut + voulus.length;
     if (n && $('debut')) { enlever($('debut')); }
     if (!plusieurs) { compterVoix(voulus); }
@@ -755,12 +779,12 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     var i, mot = false, brouillon = '', sansBruit = filtrerBruits(definitifs, essais);
     definitifs = sansBruit.definitifs; essais = sansBruit.essais;
     for (i = 0; i < definitifs.length; i++) {
-      ajouter(tours, cle(definitifs[i].v), definitifs[i].t);
+      ajouter(tours, cle(definitifs[i].v), definitifs[i].t, false, definitifs[i].alinea);
       if (/\S/.test(definitifs[i].t)) { mot = true; }
     }
     provisoires = [];
     for (i = 0; i < essais.length; i++) {
-      provisoires.push({ v: cle(essais[i].v), t: essais[i].t });
+      provisoires.push({ v: cle(essais[i].v), t: essais[i].t, alinea: essais[i].alinea });
       brouillon += essais[i].t;
     }
     /* ElevenLabs répète son brouillon pendant les silences : ce n'est pas un mot de plus. */
@@ -793,7 +817,8 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       figerProvisoires();
       d = tours[tours.length - 1];
       if (!d || !d.coupure) {
-        tours.push({ coupure: true, t: 'Passage manquant.' + (parle ? ' Les voix repartent à\u00a01.' : '') });
+        /* « reprise » : la personne avait touché « Arrêter » ; ce n'est pas une panne. */
+        tours.push({ coupure: true, t: (coupure === 'reprise' ? 'Écoute reprise.' : 'Passage manquant.') + (parle ? ' Les voix repartent à\u00a01.' : '') });
       }
       rendre();
     }
@@ -1027,12 +1052,17 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     }
     function publier(definitifs) {
       var essais = [], i;
-      for (i = 0; i < attente.length; i++) { essais = essais.concat(attente[i].bouts); }
-      suite.texte(definitifs, essais.concat(partiel));
+      for (i = 0; i < attente.length; i++) { essais = essais.concat(alineaEL(attente[i].bouts)); }
+      suite.texte(definitifs, essais.concat(alineaEL(partiel)));
+    }
+    /* ElevenLabs découpe aux pauses : chaque morceau (segment) commence une nouvelle prise de parole. */
+    function alineaEL(liste) {
+      if (!liste.length) { return liste; }
+      return [{ v: liste[0].v, t: liste[0].t, alinea: true }].concat(liste.slice(1));
     }
     function avancer() {     /* les phrases deviennent définitives dans l'ordre, une fois les voix reconnues */
       var d = [];
-      while (attente.length && (attente[0].complet || attente.length > 8)) { d = d.concat(attente.shift().bouts); }
+      while (attente.length && (attente[0].complet || attente.length > 8)) { d = d.concat(alineaEL(attente.shift().bouts)); }
       publier(d);
     }
     function recevoir(e) {
@@ -1223,7 +1253,8 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   function montrerEtat() {
     $('proche').hidden = !silence || !suit || !message.hidden;
     etat.hidden = !suit || !message.hidden || silence;
-    $('etat-mot').textContent = pret ? 'En direct' : 'Connexion…';
+    etat.className = mode === 'ecoute' ? '' : 'arrete';
+    $('etat-mot').textContent = mode !== 'ecoute' ? 'Arrêté' : pret ? 'En direct' : 'Connexion…';
   }
   function alerter(phrase) {
     silence = false;
@@ -1240,7 +1271,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     else if (sansCle && surMac) { phrase = 'Il manque une clé.'; }
     else if (sansCle) { phrase = 'Il manque le lien de préparation.'; }
     accueil.className = 'ecran' + (phrase ? ' refus' : '') + (sansCle || !microPossible ? ' sans-bouton' : '');
-    $('consigne').textContent = propre(phrase || 'Posez le téléphone au milieu de la table.');
+    /* 5 déc. 2026 (demande) : plus de « Posez le téléphone… » ; la ligne ne sert plus qu'aux messages. */
+    $('consigne').textContent = propre(phrase || '');
+    $('consigne').hidden = !phrase;
     $('ajouter-cle').hidden = !(sansCle && surMac);
     direct.hidden = true; accueil.hidden = false;
   }
@@ -1268,15 +1301,16 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     if (!cleService() || !microPossible) { voulu = false; fermerContexte(); montrerAccueil(''); return; }
     if (auto && document.hidden) { return; }     /* écran éteint entre-temps : le retour à l'écran relancera */
     moi = ++tentative;
-    garder = auto && tours.length > 0;           /* relance : le texte reste, la reprise dira qu'il manque un passage */
+    garder = (auto || reprendreMain) && tours.length > 0;   /* relance ou « Écouter » après « Arrêter » : le texte reste */
     mode = 'ecoute'; voulu = true; seule = auto;
     if (!auto) { pannes = remises = muet = 0; fautes = []; }
     if (!garder) { viderTexte(); }     /* le texte de la fois d'avant disparaît ici */
-    lien = null; pret = dejaPret = silence = false; trou = garder; echecs = 0; attenteSon = [];
+    lien = null; pret = dejaPret = silence = false; trou = garder ? (auto ? true : 'reprise') : false; echecs = 0; attenteSon = [];
     accueil.hidden = true; direct.hidden = false;
+    montrerArreter();
     afficherBarre(true);
     message.hidden = true;
-    if (garder) { alerter(''); }
+    if (garder) { alerter(''); if (!auto) { reglerSuivi(true); } }
     else {
       ecrireDebut();
       montrerCarte(false);
@@ -1373,11 +1407,48 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     b.addEventListener('click', demarrer);
   });
   /* Comme la maquette d'origine : « Arrêter » ramène à l'accueil et efface le texte. */
-  $('arreter').addEventListener('click', function () { terminer(''); viderTexte(); montrerAccueil(''); });
+  /* 5 déc. 2026 (demande) : « Arrêter » arrête seulement l'écoute ; le texte reste, et le même bouton devient « Écouter », qui reprend. */
+  var reprendreMain = false;
+  function montrerArrete() {
+    if ($('debut')) { enlever($('debut')); }
+    accueil.hidden = true; direct.hidden = false;
+    afficherBarre(true);
+    $('arreter').className = 'reprendre';
+    $('arreter').innerHTML = '<i></i>Écouter';
+    montrerEtat();
+  }
+  function montrerArreter() {
+    $('arreter').className = '';
+    $('arreter').innerHTML = '<i></i>Arrêter';
+  }
+  $('arreter').addEventListener('click', function () {
+    if (mode === 'ecoute') { terminer(''); montrerArrete(); return; }
+    reprendreMain = true; montrerArreter(); demarrer(); reprendreMain = false;
+  });
   /* Écran verrouillé, appel, autre application : iOS coupe le micro. On arrête proprement, le message attend le retour. */
   /* Au retour, si l'absence a duré moins de 10 minutes, l'écoute repart seule ; sinon le bouton attend. */
+  /* ===== Nouvelle version (5 déc. 2026) =====
+     Sur l'accueil seulement (jamais pendant une écoute), l'app relit sa propre page sur GitHub et compare le numéro de version.
+     Rien ne se recharge tout seul : le cadre attend un appui sur « Mettre à jour ». */
+  var dernierCoupDOeil = 0;
+  function chercherVersion() {
+    var moi = document.querySelector('meta[name="capito-version"]');
+    if (!/^https?:$/.test(location.protocol) || !window.fetch || !moi || mode !== 'accueil' || maintenant() - dernierCoupDOeil < 60000) { return; }
+    dernierCoupDOeil = maintenant();
+    fetch(location.pathname + '?v=' + new Date().getTime(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+      var m = /<meta name="capito-version" content="([^"]+)"/.exec(t);
+      $('maj').hidden = !(m && m[1] !== moi.getAttribute('content'));
+    })['catch'](function () { /* pas d'Internet : on réessaiera plus tard */ });
+  }
+  $('mettre-a-jour').addEventListener('click', function () {
+    /* une adresse neuve, pour passer outre la copie gardée par Safari ; le lien de préparation (#…) est gardé */
+    location.replace(location.pathname + '?v=' + new Date().getTime() + location.hash);
+  });
+  setInterval(chercherVersion, 10 * 60000);
+
   document.addEventListener('visibilitychange', function () {
     var absence;
+    if (!document.hidden) { setTimeout(chercherVersion, 1000); }
     if (document.hidden) {
       if (voulu && !cacheDepuis) { cacheDepuis = maintenant(); }
       clearTimeout(relance); relance = null;
@@ -1422,6 +1493,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   ranger('s', ''); ranger('essai', '');
   recevoirLien();
   montrerAccueil('');
+  setTimeout(chercherVersion, 2000);
 }());
 </script>
 </body>
