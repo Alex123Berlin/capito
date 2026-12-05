@@ -2,8 +2,8 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<!-- La page ne peut parler qu'à ces deux services, à personne d'autre. « wss: » est écrit en entier : Safari 12 l'exige. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src https://api.elevenlabs.io wss://api.elevenlabs.io wss://stt-rt.soniox.com; base-uri 'none'; form-action 'none'">
+<!-- La page ne peut parler qu'à ElevenLabs, à personne d'autre. « wss: » est écrit en entier : Safari 12 l'exige. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src https://api.elevenlabs.io wss://api.elevenlabs.io; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -76,15 +76,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 .paysage #accueil .mots { margin-left: 36px; width: 270px; }
 .paysage #accueil .mots p { font-size: 23px; }
 .paysage #accueil .mots p.discret { font-size: 18px; }
-.paysage #accueil .essais { justify-content: flex-start; }
-#accueil .mots .essais { margin-top: 18px; }
 .paysage #accueil .mots p { margin: 0; }
 .paysage #accueil .mots p.discret { margin-top: 14px; }
 .paysage #accueil.refus .mots { margin: 0 36px 0 0; width: 290px; }
-
-.essais { flex: none; display: flex; justify-content: center; margin-top: 12px; }
-.essais button { height: 44px; padding: 0 16px; font-size: 18px; font-weight: 500; color: var(--passe); border: 2px solid transparent; border-radius: 10px; }
-.essais button[aria-pressed="true"] { color: var(--encre); font-weight: 700; border-color: #8b8173; }
 
 /* Écran 2 : le texte. */
 #direct { flex-direction: column; }
@@ -192,7 +186,6 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 #repos .ecouter { font-size: 27px; }
 #repos .ecouter span span { display: inline; }
 #repos .ecouter span span + span:before { content: " "; }
-#repos .essais { margin-top: 8px; }
 
 /* En paysage la hauteur est rare : la barre passe sur le côté. */
 .paysage #barre {
@@ -208,8 +201,6 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 .paysage #repos { width: 170px; display: flex; flex-direction: column; border-top: 0; border-left: 2px solid #d9cfbd; }
 .paysage #repos .ecouter { flex: 1 1 0%; min-height: 0; height: auto; font-size: 28px; flex-direction: column; }
 .paysage #repos .ecouter svg { width: 60px; height: 60px; margin: 0 0 10px; }
-.paysage #repos .essais { flex-direction: column; }
-.paysage #repos .essais button { height: 38px; padding: 0 7px; font-size: 16px; }
 .paysage #message { font-size: 25px; padding: 10px 16px 12px; }
 </style>
 </head>
@@ -222,7 +213,6 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     <div class="mots">
       <p id="consigne" role="alert">Posez le téléphone au milieu de la table.</p>
       <p class="discret">Aucun son n’est enregistré par l’app.</p>
-      <div class="essais" role="group" aria-label="Service utilisé" hidden></div>
     </div>
     <a id="ajouter-cle" href="cles.html" target="_top" hidden>Ajouter ma clé</a>
   </section>
@@ -248,7 +238,6 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     </div>
     <div id="repos" hidden>
       <button type="button" class="ecouter"><svg viewBox="0 0 60 60" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" aria-hidden="true"><rect x="20" y="4" width="20" height="32" rx="10" fill="#fff" stroke="none"/><path d="M11 27a19 19 0 0 0 38 0M30 46v9M20 56h20"/></svg><span><span>Écouter</span><span>et transcrire</span></span></button>
-      <div class="essais" role="group" aria-label="Service utilisé" hidden></div>
     </div>
   </section>
 
@@ -268,7 +257,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   var MICRO = { echoCancellation: false, noiseSuppression: false, autoGainControl: true };
   var GRAVE = 90;                 /* vent, moteurs, chocs sur la table : ce qui est plus grave que 90 Hz est affaibli */
 
-  var FREQUENCE = 16000;          /* son envoyé aux services : 16 000 mesures par seconde */
+  var FREQUENCE = 16000;          /* son envoyé au service : 16 000 mesures par seconde */
   var MORCEAU = 3200;             /* envoyé par morceaux de 0,2 seconde */
   var ATTENTE_MAX = 25;           /* son gardé pendant une connexion : 25 morceaux = 5 secondes */
   var SILENCE = 20000;            /* sans aucun mot depuis 20 s : conseiller de rapprocher le téléphone */
@@ -293,7 +282,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 
   /* ===== Les clés =====
      Elles ne sont jamais dans ce fichier. Elles arrivent par le lien de préparation
-     (…/#e=clé&s=clé), sont rangées dans ce navigateur, puis effacées de l'adresse. */
+     (…/#e=clé), sont rangées dans ce navigateur, puis effacées de l'adresse. */
   var RANGEMENT = 'capito.', memoire = {};
   function lire(nom) {
     try { return localStorage.getItem(RANGEMENT + nom) || ''; } catch (e) { return memoire[nom] || ''; }
@@ -312,14 +301,15 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     var morceaux = location.hash.slice(1).split(/&(?:amp;)?/), recu = {}, i, m, vu = false;
     for (i = 0; i < morceaux.length; i++) {
       m = /^([es])=(.+)$/.exec(morceaux[i]);
-      if (m) {
-        try { recu[m[1]] = decodeURIComponent(m[2]).replace(/\s/g, ''); vu = true; } catch (e) { /* lien abîmé */ }
+      /* « s= » : clé d'un service retiré le 5 décembre 2026, venue d'un vieux lien. Pas gardée, seulement effacée de l'adresse. */
+      if (m && m[1] === 's') { vu = true; }
+      else if (m) {
+        try { recu.e = decodeURIComponent(m[2]).replace(/\s/g, ''); vu = true; } catch (e) { /* lien abîmé */ }
       }
     }
     /* Ouvert dans une messagerie (pas de micro) : l'adresse reste entière, pour « Ouvrir dans Safari ». */
     if (!vu || !microPossible) { return; }
-    ranger('e', recu.e || '');
-    ranger('s', recu.s || '');
+    if (recu.e) { ranger('e', recu.e); }
     history.replaceState(null, '', location.pathname + location.search);
   }
 
@@ -759,7 +749,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   }
   function bientotRendre() { if (rendu === null) { rendu = setTimeout(rendre, 80); } }
 
-  /* Appelé par les services : ce qui devient définitif, puis ce qui est encore provisoire. */
+  /* Appelé par le service : ce qui devient définitif, puis ce qui est encore provisoire. */
   var dernierBrouillon = '';
   function recevoirTexte(definitifs, essais) {
     var i, mot = false, brouillon = '', sansBruit = filtrerBruits(definitifs, essais);
@@ -842,7 +832,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   $('montrer').addEventListener('click', function () { montrerCarte(!carteVisible); });
 
   /* <reechantillonnage> (ce repère sert aux essais)
-     Le téléphone capte à 44 100 ou 48 000 mesures par seconde, les services en veulent 16 000.
+     Le téléphone capte à 44 100 ou 48 000 mesures par seconde, le service en veut 16 000.
      On ne peut pas en jeter deux sur trois : les sons aigus se transformeraient en faux sons graves.
      Un filtre (64 coefficients) enlève d'abord ce qui dépasse 7 200 Hz, puis calcule chaque
      mesure au bon instant, même quand le rapport n'est pas un nombre rond (44 100). */
@@ -950,8 +940,8 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     if (!garder) { fermerContexte(); }
   }
 
-  /* ===== Les deux services =====
-     Chacun reçoit (clé, suite) et rend { envoyer, fermer, veiller }.
+  /* ===== Le service (ElevenLabs) =====
+     Il reçoit (clé, suite) et rend { envoyer, fermer, veiller }.
      suite.pret() : il écoute ; suite.vie() : il a répondu quelque chose ;
      suite.perdu() : connexion tombée, on réessaiera ; suite.refus(raison) : inutile de réessayer. */
 
@@ -1046,7 +1036,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       publier(d);
     }
     function recevoir(e) {
-      var d, i;
+      var d, i, voix;
       if (fini) { return; }
       try { d = JSON.parse(e.data); } catch (x) { return; }
       suite.vie();
@@ -1064,10 +1054,13 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
         break;
       case 'diarized_transcript':
         if (vus[d.segment_index]) { break; }
-        vus[d.segment_index] = true;
         for (i = 0; i < attente.length && attente[i].n !== d.segment_index; i++) { /* cherche la phrase */ }
+        /* Voix illisibles : la phrase passe quand même avec son texte sûr, sinon elle bloquerait toutes les suivantes. */
+        try { voix = bouts(d.words, d.text, true); }
+        catch (x) { signaler(x); voix = i < attente.length && attente[i].bouts ? attente[i].bouts : garderVoix(String(d.text || '')); }
+        vus[d.segment_index] = true;
         if (i === attente.length) { attente.push({ n: d.segment_index }); partiel = []; }
-        attente[i].bouts = bouts(d.words, d.text, true);
+        attente[i].bouts = voix;
         attente[i].complet = true;
         avancer();
         break;
@@ -1116,83 +1109,8 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     };
   }
 
-  /* --- Soniox, stt-rt-v6 ---
-     https://docs.soniox.com/stt/api-reference/websocket-api
-     Pas de enable_endpoint_detection : la documentation dit qu'il dégrade la séparation des voix. */
-  function ouvrirSoniox(laCle, suite) {
-    var ws, fini = false, signal = 0, dernierSignal = 0;
-    function fermer(poli) {
-      fini = true;
-      if (!ws) { return; }
-      ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
-      try { if (poli && ws.readyState === 1) { ws.send(''); } ws.close(); } catch (e) { /* déjà fermée */ }
-      ws = null;
-    }
-    function finir(quoi, raison) {
-      if (fini) { return; }
-      fermer(false);
-      suite[quoi](raison);
-    }
-    function demanderSigne() { dernierSignal = maintenant(); ws.send(JSON.stringify({ type: 'ping', id: ++signal })); }
-
-    try { ws = new WebSocket('wss://stt-rt.soniox.com/transcribe-websocket', ['soniox-api-key', laCle]); }
-    catch (e) {     /* clé avec un caractère impossible */
-      ws = null;
-      setTimeout(function () { finir('refus', 'cle'); }, 0);
-      return { patience: 10000, envoyer: function () { return 0; }, veiller: function () {}, fermer: fermer };
-    }
-    ws.binaryType = 'arraybuffer';
-    ws.onopen = function () {
-      ws.send(JSON.stringify({
-        model: 'stt-rt-v6', audio_format: 'pcm_s16le', sample_rate: FREQUENCE, num_channels: 1,
-        language_hints: ['fr'], language_hints_strict: true, enable_speaker_diarization: true
-      }));
-      demanderSigne();     /* la réponse (« pong ») arrive quand le service écoute vraiment */
-    };
-    ws.onerror = ws.onclose = function () { finir('perdu'); };
-    ws.onmessage = prudent(function (e) {
-      var d, i, j, c, definitifs = [], essais = [];
-      if (fini) { return; }
-      try { d = JSON.parse(e.data); } catch (x) { return; }
-      suite.vie();
-      if (d.error_code) {
-        detailler('Soniox', laCle, e.data);
-        c = d.error_code;
-        if (c === 401 || c === 403) { finir('refus', 'cle'); }
-        else if (c === 402) { finir('refus', 'credit'); }
-        else if (c === 400) { finir('refus', 'service'); }
-        else { finir('perdu'); }
-        return;
-      }
-      if (d.type === 'pong') { suite.pret(); return; }
-      if (d.finished) { finir('perdu'); return; }
-      if (!d.tokens) { return; }
-      for (i = 0; i < d.tokens.length; i++) {
-        j = d.tokens[i];
-        (j.is_final ? definitifs : essais).push({ v: j.speaker || null, t: j.text || '' });
-      }
-      suite.texte(definitifs, essais);
-    }, finir);
-    return {
-      patience: 10000,
-      envoyer: function (son) { ws.send(son.buffer); return ws.bufferedAmount; },
-      veiller: function (t) { if (ws && ws.readyState === 1 && t - dernierSignal >= 5000) { demanderSigne(); } },
-      fermer: function () { fermer(true); }
-    };
-  }
-
-    var SERVICES = {
-    e: { nom: 'ElevenLabs', ouvrir: ouvrirElevenLabs },
-    s: { nom: 'Soniox', ouvrir: ouvrirSoniox }
-  };
-
-  /* Ceux qu'on peut utiliser : ceux qui ont une clé. */
-  function possibles() { return ['e', 's'].filter(function (c) { return !!lire(c); }); }
-  function choix() {
-    var c = lire('essai'), p = possibles();
-    return p.indexOf(c) >= 0 ? c : (p[0] || '');
-  }
-  function deuxEssais() { return possibles().length > 1; }
+  /* La clé ElevenLabs, rangée par le lien de préparation (vide : pas de clé). */
+  function cleService() { return lire('e'); }
 
   /* ===== La connexion : ouvrir, surveiller, reprendre ===== */
   var lien = null, pret = false, numeroLien = 0, echecs = 0, dejaPret = false, trou = false;
@@ -1210,16 +1128,16 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     } catch (e) { perdu(); }
   }
   function connecter() {
-    var moi = ++numeroLien, s = choix();
+    var moi = ++numeroLien, laCle = cleService();
     function pourMoi(f) { return function (a, b) { if (moi === numeroLien && mode === 'ecoute') { f(a, b); } }; }
     clearTimeout(reprise); reprise = null;
     pret = false;
     derniereVie = maintenant();
     lien = null;
     /* La clé a disparu en cours de route (Safari a vidé ses données) : on le dit, au lieu de tourner à vide. */
-    if (!s) { terminer(''); montrerAccueil(''); return; }
+    if (!laCle) { terminer(''); montrerAccueil(''); return; }
     try {
-      lien = SERVICES[s].ouvrir(lire(s), {
+      lien = ouvrirElevenLabs(laCle, {
         pret: pourMoi(connecte),
         vie: pourMoi(function () { derniereVie = maintenant(); }),
         texte: pourMoi(recevoirTexte),
@@ -1248,19 +1166,16 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     if (lien) { try { lien.fermer(); } catch (e) { signaler(e); } lien = null; }
     if (pret) { trou = true; }
     pret = false;
-    if (!choix()) { connecter(); return; }     /* plus de clé : connecter() le dit et arrête */
+    if (!cleService()) { connecter(); return; }     /* plus de clé : connecter() le dit et arrête */
     alerter(navigator.onLine === false ? 'Pas d’Internet.'
-      : (echecs >= 3 && !dejaPret ? SERVICES[choix()].nom + ' ne répond pas.' + (deuxEssais() ? ' Arrêtez, puis touchez « ' + autre() + ' ».' : '')
+      : (echecs >= 3 && !dejaPret ? 'ElevenLabs ne répond pas.'
       : 'Coupure, ça revient…'));
     clearTimeout(reprise);
     reprise = setTimeout(connecter, DELAIS[Math.min(echecs, DELAIS.length - 1)]);
     echecs++;
   }
-  function autre() { var p = possibles(); return SERVICES[p[(p.indexOf(choix()) + 1) % p.length]].nom; }
   function refuse(raison) {
-    var nom = SERVICES[choix()].nom;
-    terminer({ cle: nom + ' refuse la clé.', credit: 'Crédit ' + nom + ' épuisé.', service: nom + ' refuse la connexion.', micro: 'Micro bloqué. Recommencez, puis « Autoriser ».' }[raison] +
-      (deuxEssais() && raison !== 'micro' ? ' Touchez « ' + autre() + ' ».' : ''));
+    terminer({ cle: 'ElevenLabs refuse la clé.', credit: 'Crédit ElevenLabs épuisé.', service: 'ElevenLabs refuse la connexion.', micro: 'Micro bloqué. Recommencez, puis « Autoriser ».' }[raison]);
   }
   window.addEventListener('offline', function () { if (mode === 'ecoute' && (pret || lien)) { perdu(); } });
   window.addEventListener('online', function () { if (mode === 'ecoute' && reprise) { connecter(); } });
@@ -1317,23 +1232,8 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     montrerEtat();
     suivre(true);
   }
-  function montrerEssais() {
-    var deux = deuxEssais(), c = choix();
-    Array.prototype.forEach.call(document.querySelectorAll('.essais'), function (groupe) {
-      groupe.hidden = !deux;
-      groupe.innerHTML = '';
-      possibles().forEach(function (s) {
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = SERVICES[s].nom;
-        b.setAttribute('aria-pressed', String(s === c));
-        b.addEventListener('click', function () { ranger('essai', s); montrerEssais(); });
-        groupe.appendChild(b);
-      });
-    });
-  }
   function montrerAccueil(phrase) {
-    var sansCle = !choix();
+    var sansCle = !cleService();
     mode = 'accueil';
     if (!microPossible) { phrase = 'Ouvrez ce lien dans Safari.'; }
     else if (sansCle && navigator.standalone) { phrase = 'Ouvrez l’app dans Safari, pas par cette icône.'; }
@@ -1343,7 +1243,6 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     $('consigne').textContent = propre(phrase || 'Posez le téléphone au milieu de la table.');
     $('ajouter-cle').hidden = !(sansCle && surMac);
     direct.hidden = true; accueil.hidden = false;
-    montrerEssais();
   }
   function afficherBarre(enEcoute) {
     $('barre').hidden = !enEcoute;
@@ -1366,7 +1265,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     if (mode === 'ecoute') { return; }
     auto = auto === true;
     clearTimeout(relance); relance = null;
-    if (!choix() || !microPossible) { voulu = false; fermerContexte(); montrerAccueil(''); return; }
+    if (!cleService() || !microPossible) { voulu = false; fermerContexte(); montrerAccueil(''); return; }
     if (auto && document.hidden) { return; }     /* écran éteint entre-temps : le retour à l'écran relancera */
     moi = ++tentative;
     garder = auto && tours.length > 0;           /* relance : le texte reste, la reprise dira qu'il manque un passage */
@@ -1426,7 +1325,6 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     rendre();
     if (!tours.length) { montrerAccueil(phrase); return; }
     afficherBarre(false);
-    montrerEssais();
     alerter(phrase || '');
     suivre(false);
   }
@@ -1495,7 +1393,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   window.addEventListener('hashchange', function () {
     terminer('');
     recevoirLien();
-    if (mode === 'accueil') { montrerAccueil(''); } else { montrerEssais(); }
+    if (mode === 'accueil') { montrerAccueil(''); }
   });
 
   /* ===== Taille et orientation ===== */
@@ -1520,6 +1418,8 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 
   tailleDuTexte();
   disposer();
+  /* Clé et choix d'un service retiré le 5 décembre 2026 : effacés sans bruit s'ils sont encore rangés dans ce téléphone. */
+  ranger('s', ''); ranger('essai', '');
   recevoirLien();
   montrerAccueil('');
 }());
