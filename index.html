@@ -2,10 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<!-- La page ne peut parler qu'à ElevenLabs, à personne d'autre. « wss: » est écrit en entier : Safari 12 l'exige. -->
+<!-- La page ne peut parler qu'à ElevenLabs (transcription) et à Groq (résumé, ajouté le 6 déc. 2026), à personne d'autre. « wss: » est écrit en entier : Safari 12 l'exige. -->
 <!-- À changer à chaque dépôt sur GitHub : un téléphone qui a une autre version propose « Mettre à jour » sur l'accueil. -->
-<meta name="capito-version" content="5 décembre 2026, version 7">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io; base-uri 'none'; form-action 'none'">
+<meta name="capito-version" content="6 décembre 2026, version 10">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io https://api.groq.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,6 +24,8 @@
   --vert: #14573f;
   --alerte: #ffd25e;
   --taille: 34px;        /* taille du texte transcrit, ajustée plus bas en JavaScript */
+  --ligne: 42px;         /* hauteur d'une ligne de texte, en points entiers (posée avec la taille) */
+  --vide: 101px;         /* place vide gardée sous le texte : deux lignes et demie (posée avec la taille) */
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; }
@@ -49,6 +51,13 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   background: var(--papier); overflow: hidden;
 }
 .ecran { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; }
+/* 6 déc. 2026 (demande) : passage en douceur (0,5 s) entre l'accueil et l'écran du texte, comme le téléphone 0 de la maquette.
+   L'écran qui part est déjà « caché » pour le programme, mais reste affiché le temps de s'effacer (classe « sort ») ;
+   le gros bouton rapetisse un peu en s'effaçant. L'écran qui vient part de transparent (classe « entre », retirée aussitôt). */
+.ecran { -webkit-transition: opacity .5s ease, -webkit-transform .5s ease; transition: opacity .5s ease, transform .5s ease; }
+.ecran.entre { opacity: 0; -webkit-transition: none; transition: none; }
+.ecran.sort[hidden] { display: flex !important; opacity: 0; pointer-events: none; }
+#accueil.sort { -webkit-transform: scale(.94); transform: scale(.94); }
 /* iPhone sans bouton rond : laisser libre le trait du bas quand Safari cache sa barre. */
 @supports (bottom: env(safe-area-inset-bottom)) { .ecran { bottom: env(safe-area-inset-bottom); } }
 
@@ -68,17 +77,24 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 #accueil .ecouter svg { width: 72px; height: 72px; margin: 0 auto 16px; }
 #accueil .mots p { font-size: 26px; line-height: 1.3; font-weight: 600; max-width: 290px; margin: 36px auto 0; }
 #accueil .mots p.discret { font-size: 20px; font-weight: 500; color: var(--passe); margin-top: 44px; }   /* 5 déc. 2026 (demande) : descendu */
+/* 6 déc. 2026 (demande) : le losange est supprimé. La phrase descend d'une ligne (44 → 70), sur deux lignes (« Aucun son n’est enregistré » / « sur ce téléphone. »,
+   6 déc. 2026 au soir : ajout de « sur ce téléphone » ; chaque ligne reste entière, voir « #aucun-son span »),
+   et c'est elle qu'on touche pour voir le temps d'écoute : un bouton caché, sans aucun signe visible. Zone de toucher : toute la largeur
+   de la phrase, 52 points de haut au moins. cursor: pointer est nécessaire pour que l'iPhone envoie le toucher à un simple paragraphe. */
+#accueil .mots p#aucun-son { margin-top: 70px; min-height: 44px; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; outline: none; }
+#aucun-son span { display: block; white-space: nowrap; }     /* 6 déc. 2026 : exactement 2 lignes, jamais 3 */
+#accueil .mots { position: relative; }
+/* Le cadre du temps d'écoute (6 déc. 2026, précision) : EXACTEMENT à la place de la phrase, qui est cachée pendant ce temps
+   (visibility : elle garde sa place, rien ne bouge). Sa hauteur est posée en JavaScript (voir « montrerCadreTemps »). */
+#aucun-son.cache { visibility: hidden; }
+#accueil .mots p#compteur { position: absolute; left: 50%; width: 300px; max-width: none; margin: 0 0 0 -150px; padding: 8px 12px; border: 2px solid #d9cfbd; border-radius: 14px; background: #fff; font-size: 16px; line-height: 1.3; font-weight: 600; color: var(--vert); text-align: center; z-index: 2; }
 #accueil.refus .ecouter { width: 250px; height: 250px; font-size: 40px; }
 #accueil.refus .ecouter span span + span { font-size: 28px; }
 #accueil.refus .mots { order: -1; margin-bottom: 32px; }
 #accueil.refus .mots p { margin-top: 0; max-width: 310px; }
 #accueil.refus .discret { display: none; }
 #accueil.refus .compteur { display: none; }
-#losange { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; padding: 0; border: 0; background: none; }
-#losange i { display: block; width: 14px; height: 14px; margin: auto; border: 2px solid #c9bfae; border-radius: 2px; transform: rotate(45deg); }
-#losange[aria-expanded="true"] i { background: #c9bfae; }
-#accueil > p.compteur { position: absolute; top: 46px; right: 12px; max-width: 230px; margin: 0; padding: 10px 14px; border: 2px solid #d9cfbd; border-radius: 14px; background: #fff; font-size: 17px; font-weight: 600; color: var(--vert); text-align: right; z-index: 2; }
-#compteur span { white-space: nowrap; }     /* 5 déc. 2026 (revue Fable) : « 2 h 05 min » ne se coupe jamais en deux lignes */
+#compteur span { display: block; white-space: nowrap; }     /* 5 déc. 2026 (revue Fable) : « 2 h 05 min » ne se coupe jamais en deux lignes ; 6 déc. 2026 : la durée a sa propre ligne (plus de « : » seul en début de ligne) */
 /* 5 déc. 2026 (demande) : cadre « Nouvelle version », comme dans À voix haute. */
 #maj { margin: 22px auto 0; max-width: 320px; padding: 14px 16px 16px; border: 2px solid #d9cfbd; border-radius: 16px; background: #fff; text-align: left; }
 #maj h2 { font-size: 20px; margin: 0 0 4px; }
@@ -92,6 +108,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   #accueil.neuve .ecouter { width: 250px; height: 250px; font-size: 40px; }
   #accueil.neuve .ecouter span span + span { font-size: 28px; }
   #accueil.neuve .mots p.discret { margin-top: 24px; }
+  #accueil.neuve .mots p#aucun-son { margin-top: 34px; }     /* 6 déc. 2026 : avec le cadre « Nouvelle version », tout doit tenir */
 }
 .paysage #accueil { flex-direction: row; text-align: left; }
 .paysage #accueil .ecouter { width: 280px; height: 280px; }
@@ -100,6 +117,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 .paysage #accueil .mots p.discret { font-size: 18px; }
 .paysage #accueil .mots p { margin: 0; }
 .paysage #accueil .mots p.discret { margin-top: 28px; }
+.paysage #accueil .mots p#aucun-son { margin-top: 28px; text-align: center; }     /* 6 déc. 2026 : à côté du bouton, rien au-dessus : pas de ligne en plus */
 /* 5 déc. 2026 (revue Fable) : en paysage le compteur prenait la taille des messages (23, plus gros que la phrase du dessus) et la touchait */
 .paysage #accueil.refus .mots { margin: 0 36px 0 0; width: 290px; }
 
@@ -108,19 +126,6 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 .paysage #direct { flex-direction: row; }
 #colonne { flex: 1 1 0%; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 #zone { flex: 1 1 0%; min-height: 0; position: relative; display: flex; flex-direction: column; }
-/* Le message à montrer à la personne en face. */
-#carte {
-  position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 2; overflow: auto;
-  background: var(--vert); color: #fff; padding: 16px 20px; display: flex; flex-direction: column;
-}
-#carte div { margin: auto 0; }
-#carte p { font-size: 33px; line-height: 1.2; font-weight: 600; }
-#carte p.fort { font-size: 68px; line-height: 1; font-weight: 800; letter-spacing: -2px; margin-top: 18px; }
-#carte p.promesse { font-size: 24px; margin-top: 24px; }
-@media (min-height: 600px) { #carte p.fort { margin-top: 30px; } #carte p.promesse { margin-top: 36px; } }
-.paysage #carte p { font-size: 28px; }
-.paysage #carte p.fort { margin: 12px 0; font-size: 72px; }
-.paysage #carte p.promesse { font-size: 22px; margin-top: 14px; }
 #defile {
   flex: 1 1 0%; min-height: 0; position: relative;
   overflow-x: hidden; overflow-y: scroll; -webkit-overflow-scrolling: touch;
@@ -128,13 +133,17 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 }
 #defile::-webkit-scrollbar { display: none; }
 #coupe { position: relative; overflow: hidden; }   /* empêche le glissement d'allonger la page */
-#fil { padding: 8px 0 12px; }
+/* 6 déc. 2026 (demande : défilement doux et continu) : une place vide (deux lignes et demie) est gardée sous le texte. Une ligne nouvelle
+   s'y écrit tout de suite, entière, puis l'ensemble remonte doucement pour refaire cette place (voir « glisser »). */
+#fil { padding: 8px 0 12px; padding-bottom: var(--vide); }
 
-/* Comme la maquette d'origine : un paragraphe par personne (les phrases se suivent sur la même ligne).
-   Pour revenir à « une phrase par ligne » : voir sauvegarde-avant-2026-12-05-maquette/index.html. */
+/* Un paragraphe par personne. */
 .tour { position: relative; padding: 2px 10px 4px 56px; margin-top: 12px; }
-.tour p { display: inline; }
-.tour p + p:before { content: " "; }
+/* 6 déc. 2026 (demande) : à la ligne après chaque phrase, même si la personne qui parle ne change pas. Chaque phrase est déjà
+   son propre <p> (voir « couper », « placer », « phrasesDe ») ; avant ce jour ils étaient mis bout à bout (display: inline).
+   6 px entre deux phrases, comme la maquette du 6 déc. 2026. */
+.tour p { display: block; }
+.tour p + p { margin-top: 6px; }
 /* Long discours rangé en plusieurs morceaux, même voix : la bande de couleur continue, sans répéter le numéro. */
 .tour.suite { margin-top: 0; padding-top: 0; }
 .suite .voix { font-size: 0; }
@@ -143,7 +152,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   color: #fff; font-size: 28px; line-height: 48px; font-weight: 700; text-align: center;
 }
 .tour p {
-  font-size: var(--taille); line-height: 1.24; font-weight: 600; letter-spacing: -0.3px;
+  font-size: var(--taille); line-height: 1.24; line-height: var(--ligne); font-weight: 600; letter-spacing: -0.3px;
   color: var(--passe); word-wrap: break-word; overflow-wrap: break-word;
 }
 .tour.actuel p { color: #000; }
@@ -157,29 +166,35 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 .v8 .voix { background: #6b4420; }   /* au-delà de 8 voix les couleurs reviennent, le numéro reste unique */
 .v0 .voix { background: #6b645b; }
 .corrige { background: #ffe39a; }
-#fil .coupure { padding: 16px 12px 4px 56px; font-size: 22px; font-weight: 600; font-style: italic; color: var(--passe); }
+#fil .coupure { padding: 16px 12px 4px 56px; font-size: 22px; line-height: 28px; font-weight: 600; font-style: italic; color: var(--passe); }
 /* Une seule voix : ni couleur ni numéro. Leur place reste libre, pour que le texte ne bouge pas quand une deuxième voix arrive. */
 /* 5 déc. 2026 (demande : « exactement comme la maquette ») : la bande de couleur et le numéro sont toujours là, même avec une seule voix. */
 /* 5 déc. 2026 (demande) : au milieu de l'écran, texte centré, une phrase par ligne (la hauteur est posée par caleDebut). */
-#debut { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0 28px; text-align: center; font-size: 30px; line-height: 1.3; font-weight: 600; color: var(--passe); }
+/* la marge négative annule la place vide gardée sous le texte : la phrase d'attente reste au milieu */
+#debut { margin-bottom: calc(12px - var(--vide)); display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0 28px; text-align: center; font-size: 30px; line-height: 1.3; font-weight: 600; color: var(--passe); }
 #debut p { max-width: 300px; }
 #debut p + p { margin-top: 14px; }
 
 /* 5 déc. 2026 (demande) : écoute arrêtée, une recherche en haut à droite, et le début du texte qui n'est plus affiché */
-#chercher { order: -1; flex: none; align-self: flex-end; margin: 6px 8px 4px; display: flex; align-items: center; padding: 4px; background: var(--papier); border: 2px solid #d9cfbd; border-radius: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+/* 6 déc. 2026 (demande) : « Direct » ou « Arrêté » en haut à gauche ; la recherche, plus petite et sans flèches, à droite sur la même ligne */
+/* comme la maquette du 6 déc. 2026 : une barre du haut de hauteur fixe (la recherche qui apparaît ne déplace pas le texte), un trait dessous */
+#haut { order: -2; flex: none; display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 8px 0 6px; border-bottom: 2px solid #d9cfbd; }
+#chercher { flex: none; margin: 0; display: flex; align-items: center; padding: 2px; background: var(--papier); border: 2px solid #d9cfbd; border-radius: 12px; }
 /* 5 déc. 2026 (revue Fable) : 150 → 190, « Rechercher un mot » était coupé (« Rechercher ur ») */
-#cherche { width: 190px; height: 44px; padding: 0 10px; border: 0; border-radius: 10px; background: #fff; color: var(--encre); font: inherit; font-size: 18px; -webkit-appearance: none; }
+/* 16 px au moins : en dessous, l'iPhone agrandit toute la page quand on touche le champ */
+#cherche { width: 130px; height: 34px; padding: 0 8px; border: 0; border-radius: 8px; background: #fff; color: var(--encre); font: inherit; font-size: 16px; -webkit-appearance: none; }
+#cherche::-webkit-search-cancel-button, #cherche::-webkit-search-decoration { -webkit-appearance: none; display: none; }
 #cherche:focus { outline: 2px solid var(--vert); }
 #chercher > * + * { margin-left: 4px; }
 /* 5 déc. 2026 : nouvelle version annoncée en haut du texte, écoute arrêtée seulement */
-#maj-ligne { order: -2; flex: none; display: flex; align-items: center; justify-content: space-between; margin: 6px 8px 0; padding: 6px 6px 6px 14px; border-radius: 14px; background: #e3efe8; color: var(--vert); font-size: 18px; font-weight: 700; }
+/* 6 déc. 2026 : la ligne passe SOUS la barre du haut (« Direct » / « Arrêté » reste toujours tout en haut, à la même place) */
+#maj-ligne { order: -1; flex: none; display: flex; align-items: center; justify-content: space-between; margin: 6px 8px 0; padding: 6px 6px 6px 14px; border-radius: 14px; background: #e3efe8; color: var(--vert); font-size: 18px; font-weight: 700; }
 #maj-ligne[hidden] { display: none; }
 #maj-ligne-bouton { flex: none; height: 44px; margin-left: 10px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--vert); color: #fff; font: inherit; font-size: 17px; font-weight: 700; }
-#compte { min-width: 0; font-size: 16px; font-weight: 700; color: var(--passe); white-space: nowrap; }
+/* Le compte (« 2/5 ») est un bouton : le toucher mène au mot trouvé suivant (les flèches ▲ ▼ ont été retirées). */
+/* 6 déc. 2026 : 44 points de haut pour le doigt ; les marges négatives gardent le cadre de la recherche à sa taille */
+#compte { min-width: 44px; height: 44px; margin-top: -5px; margin-bottom: -5px; padding: 0 8px; border: 0; background: none; font-size: 16px; font-weight: 700; color: var(--passe); white-space: nowrap; }
 #compte:empty { display: none; }
-#prec, #suiv { width: 40px; height: 44px; border: 0; border-radius: 10px; background: none; color: var(--vert); font-size: 18px; }
-#prec:disabled, #suiv:disabled { opacity: .3; }
-#prec:empty, #suiv[hidden], #prec[hidden] { display: none; }
 #fil mark, #ancien mark { background: #ffd25e; color: #000; border-radius: 4px; }
 #fil mark.ici, #ancien mark.ici { background: #ff9d00; box-shadow: 0 0 0 3px #ff9d00; }
 #ancien { padding-top: 12px; }
@@ -189,7 +204,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 #voir-ancien { display: block; margin: 0 auto 8px; height: 50px; padding: 0 18px; border: 2px solid #8b8173; border-radius: 12px; background: none; color: var(--encre); font-size: 19px; font-weight: 600; }
 #voir-ancien[hidden] { display: none; }
 /* date et heure au-dessus d'une conversation séparée de plus de 5 minutes */
-.quand { margin: 26px 12px 2px; padding-top: 10px; border-top: 2px solid #d9cfbd; font-size: 20px; font-weight: 700; color: var(--passe); text-align: center; }
+.quand { margin: 26px 12px 2px; padding-top: 10px; border-top: 2px solid #d9cfbd; font-size: 20px; line-height: 26px; font-weight: 700; color: var(--passe); text-align: center; }
 #fil > .quand:first-child { margin-top: 6px; border-top: 0; }
 #message {
   flex: none; background: var(--alerte); color: #000;
@@ -200,15 +215,18 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   flex: none; display: flex; align-items: center; justify-content: space-between;
   height: 76px; padding: 0 10px; border-top: 2px solid #d9cfbd;
 }
-#etat { padding-left: 8px; font-size: 20px; white-space: nowrap; font-weight: 600; color: var(--vert); }
+/* 6 déc. 2026 : zone de toucher de 44 points au moins (le chef y branchera le résumé), même apparence : rien de visible en plus.
+   « cursor: pointer » : sans lui, Safari sur iPhone (iOS 12) n'envoie pas toujours le « clic » d'un toucher sur un élément qui n'est pas un bouton. */
+#etat { display: inline-block; min-width: 44px; min-height: 44px; padding: 0 12px 0 8px; font-size: 20px; line-height: 44px; white-space: nowrap; font-weight: 700; color: var(--vert); cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
 /* « Le téléphone n'entend pas » : dans la barre, à gauche de « Arrêter », à la place de « En direct ». */
 #proche {
   flex: 1 1 auto; min-width: 0; margin-right: 10px; padding: 6px 10px; border-radius: 10px;
   background: var(--alerte); color: #000; font-size: 18px; line-height: 1.2; font-weight: 700;
 }
 #etat i {
-  display: inline-block; width: 14px; height: 14px; border-radius: 50%;
-  background: var(--vert); margin-right: 9px;
+  display: inline-block; width: 13px; height: 13px; border-radius: 50%;
+  background: var(--vert); margin-right: 8px;
+  -webkit-animation: pouls 1.6s ease-in-out infinite; animation: pouls 1.6s ease-in-out infinite;     /* le point bat doucement : l'écoute est en cours */
 }
 #revenir {
   flex: 1 1 auto; height: 56px; margin-right: 10px; border-radius: 10px;
@@ -216,14 +234,6 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 }
 #revenir svg { width: 18px; height: 18px; margin-right: 7px; vertical-align: -2px; }
 #depuis { display: block; font-size: 17px; font-weight: 600; }
-/* « Parlez ici » : retiré le 5 déc. 2026 pour coller à la maquette d'origine. Le code reste : effacer « display: none » pour le remettre. */
-#montrer, #carte { display: none !important; }
-#montrer {
-  flex: none; height: 56px; padding: 0 11px; margin-left: auto; border-radius: 10px;
-  border: 2px solid var(--vert); color: var(--vert); font-size: 18px; line-height: 1.1; font-weight: 700;
-}
-#montrer:active { background: #dfeadf; }
-#montrer span { display: block; }
 #arreter {
   flex: none; height: 56px; padding: 0 18px; margin-left: auto; border-radius: 10px;
   border: 2px solid #8b8173; font-size: 20px; font-weight: 600;
@@ -235,7 +245,8 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 #effacer.sur { background: #b3261e; color: #fff; font-weight: 700; }
 #arreter.annuler i { display: none; }
 /* 5 déc. 2026 (revue Fable) : en paysage la recherche se pliait sur deux lignes (▲ en haut, ▼ dessous) et prenait un quart de la hauteur ; elle reste sur une ligne, la largeur ne manque pas. */
-#effacer + #arreter { margin-left: 0; }
+/* 6 déc. 2026 : seulement quand « Effacer » est là. « En direct » ayant quitté la barre, cette règle collait « Arrêter » à gauche pendant l'écoute (la maquette le met à droite). */
+#effacer:not([hidden]) + #arreter { margin-left: 0; }
 .paysage #effacer { margin: auto 0 10px; padding: 0; height: 52px; }
 .paysage #effacer:not([hidden]) + #arreter { margin-top: 0; }
 #arreter i { display: inline-block; width: 14px; height: 14px; background: var(--encre); margin-right: 9px; }
@@ -244,7 +255,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 #arreter.reprendre i { display: none; }
 #arreter.reprendre:active { background: #0c3c2b; }
 #etat.arrete { color: var(--passe); }
-#etat.arrete i { background: var(--passe); }
+#etat.arrete i { background: var(--passe); border-radius: 2px; -webkit-animation: none; animation: none; }     /* arrêté : un carré gris, immobile */
+@-webkit-keyframes pouls { 50% { opacity: .35; } }
+@keyframes pouls { 50% { opacity: .35; } }
 
 /* Écoute arrêtée : le texte reste, un grand bouton pour repartir. */
 #repos { flex: none; padding: 12px; border-top: 2px solid #d9cfbd; }
@@ -254,16 +267,58 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 #repos .ecouter span span { display: inline; }
 #repos .ecouter span span + span:before { content: " "; }
 
+/* 6 déc. 2026 (point 7, décision de l'utilisateur) : pas de bouton Résumé visible. Toucher « Direct » ou « Arrêté », en haut à gauche,
+   lance le résumé : la zone de toucher (règle « #etat » plus haut) fait au moins 44 points de haut, sans aucun indice visuel. */
+/* L'encadré prend sa place en haut, sous la barre « Direct »/« Arrêté » : la zone de texte rétrécit (en douceur, voir « poserHauteurResume »). */
+#resume { order: -1; flex: none; overflow: hidden; }
+#resume-dedans { position: relative; margin: 8px 8px 4px; padding: 10px 14px 12px; background: #fff; border: 2px solid var(--vert); border-radius: 16px; }
+#resume-titre { display: flex; justify-content: space-between; align-items: center; font-size: 17px; font-weight: 700; color: var(--vert); }
+#resume-fermer { flex: none; height: 44px; margin: -6px -6px 0 10px; padding: 0 12px; border: 2px solid #d9cfbd; border-radius: 10px; font-size: 17px; font-weight: 700; color: var(--passe); }
+/* 6 déc. 2026 (vérification) : la hauteur de l'encadré suit son contenu, avec un plafond calculé (voir « placeResume ») ; au-delà,
+   le résumé défile dans l'encadré, coupé entre deux lignes, et une ligne « ▼ La suite… » le dit. */
+#resume-texte { overflow-y: auto; -webkit-overflow-scrolling: touch; font-size: 19px; line-height: 25px; font-weight: 600; color: var(--encre); }
+#resume-signe { font-size: 15px; line-height: 22px; font-weight: 700; color: var(--vert); }
+#resume-texte:empty, #resume-note:empty { display: none; }
+#resume-note { margin-top: 6px; font-size: 17px; line-height: 1.3; font-weight: 600; color: var(--passe); }
+#resume-texte:empty ~ #resume-note { margin-top: 2px; font-size: 19px; color: var(--encre); }
+/* 6 déc. 2026 (point 7, décision du soir, maquette téléphone 3) : un résumé existe, on retouche « Direct »/« Arrêté » : deux boutons
+   à droite, « Résumer la suite » et « Tout résumer ». Texte de 14 points (comme la maquette, pour tenir en 375 de large) dans un cadre
+   vert de 31 points de haut ; mais le bouton lui-même fait 44 points de haut (toute la barre, cadre centré dedans) : la zone de toucher
+   est assez grande sans que le dessin grossisse. À l'arrêt, ils prennent la place de la recherche le temps du choix (« #haut.choix »). */
+#resume-choix { flex: none; display: flex; margin: 0 auto 0 0; }     /* 6 déc. 2026 (revue Fable, fin) : plus de marge négative : la zone de toucher de « Résumer la suite » mordait de 6 points sur celle de « Direct »/« Arrêté » */
+#resume-choix button { flex: none; height: 44px; padding: 0 0 0 5px; }
+#resume-choix button span { display: block; padding: 5px 6px; border: 2px solid var(--vert); border-radius: 8px; font-size: 14px; line-height: 17px; font-weight: 700; color: var(--vert); white-space: nowrap; }
+#haut.choix #chercher { display: none; }
+/* Puis la confirmation, EN TÊTE de l'encadré, au-dessus du résumé (qui reste visible dessous, plus petit s'il le faut : il défile alors
+   avec « ▼ La suite ») : « Nous allons effacer le texte ci-dessous… » — « Valider » / « Annuler ». */
+#resume-question { margin: 4px 0 8px; padding-bottom: 8px; border-bottom: 2px solid #d9cfbd; }
+#resume-question p { font-size: 17px; line-height: 22px; font-weight: 700; }
+#resume-question div { display: flex; margin-top: 8px; }
+#resume-question button { flex: 1 1 0%; min-width: 0; height: 44px; padding: 0 8px; border-radius: 10px; font-size: 17px; font-weight: 700; line-height: 1.1; }
+/* comme la maquette : « Valider » en vert plein, « Annuler » entouré de gris */
+#resume-valider { background: var(--vert); color: #fff; margin-right: 8px; }
+#resume-annuler { border: 2px solid #8b8173; color: var(--encre); }
+/* En paysage la hauteur est rare : le titre et « Fermer » passent dans une colonne à droite du résumé, le titre en entier sur deux
+   lignes au-dessus de « Fermer » (6 déc. 2026, vérification, défaut F : avant, le titre devenait « Résumé : »). Le résumé garde toute la hauteur. */
+.paysage #resume-dedans { margin: 4px 8px 2px; padding: 6px 10px; }
+.paysage #resume-titre { position: absolute; top: 6px; right: 10px; width: 88px; flex-direction: column; align-items: stretch; font-size: 15px; line-height: 18px; text-align: center; }
+.paysage #resume-fermer { margin: 4px 0 0; padding: 0; }
+.paysage #resume-corps { margin-right: 96px; min-height: 84px; }
+.paysage #resume-texte:empty ~ #resume-note { margin-top: 0; }
+.paysage #resume-texte ~ #resume-note { margin-top: 4px; }
+/* en paysage, la phrase et les deux boutons sur une même rangée : la hauteur gagnée garde 2 lignes de la conversation visibles */
+.paysage #resume-question { display: flex; align-items: center; margin: 0 0 6px; padding-bottom: 6px; }
+.paysage #resume-question p { flex: 1 1 auto; min-width: 0; font-size: 16px; line-height: 20px; }
+.paysage #resume-question div { flex: none; margin: 0 0 0 8px; }
+.paysage #resume-question button { flex: none; padding: 0 12px; }
+
 /* En paysage la hauteur est rare : la barre passe sur le côté. */
 .paysage #barre {
   width: 132px; height: auto; flex-direction: column; align-items: stretch;
   padding: 14px 10px; border-top: 0; border-left: 2px solid #d9cfbd;
 }
-.paysage #etat { padding: 0; text-align: center; font-size: 16px; }
-.paysage #etat i { width: 12px; height: 12px; margin-right: 5px; }
 .paysage #revenir { flex: none; height: 150px; font-size: 19px; margin: 0; white-space: normal; line-height: 1.2; }
 .paysage #revenir svg { display: block; width: 26px; height: 26px; margin: 0 auto 6px; }
-.paysage #montrer { margin: 16px 0 0; height: 64px; }
 .paysage #arreter { margin: auto 0 0; padding: 0; height: 60px; }
 .paysage #repos { width: 170px; display: flex; flex-direction: column; border-top: 0; border-left: 2px solid #d9cfbd; }
 .paysage #repos .ecouter { flex: 1 1 0%; min-height: 0; height: auto; font-size: 28px; flex-direction: column; }
@@ -276,13 +331,12 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 <div id="app">
 
   <section class="ecran" id="accueil">
-    <!-- 5 déc. 2026 (demande) : temps d'écoute caché derrière un losange sans texte, en haut à droite, pour que les autres ne le voient pas -->
-    <button type="button" id="losange" aria-label="Temps d’écoute" aria-expanded="false"><i></i></button>
-    <p id="compteur" class="compteur" hidden></p>
     <button type="button" class="ecouter"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="8.5" y="2" width="7" height="12" rx="3.5" fill="#fff" stroke="none"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span><span>Écouter</span><span>et transcrire</span></span></button>
     <div class="mots">
       <p id="consigne" role="alert" hidden></p>
-      <p class="discret">Aucun son n’est enregistré.</p>
+      <!-- 6 déc. 2026 (demande) : toucher cette phrase montre le temps d'écoute (le losange est supprimé). Pour que les autres ne le voient pas, rien ne l'indique. -->
+      <p class="discret" id="aucun-son" role="button" aria-expanded="false"><span>Aucun son n’est enregistré</span> <span>sur ce téléphone.</span></p>
+      <p id="compteur" class="compteur" hidden></p>
       <div id="maj" hidden>
         <h2>Nouvelle version</h2>
         <p>Une nouvelle version de l’app est prête.</p>
@@ -297,24 +351,36 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       <div id="zone">
         <div id="defile"><div id="coupe"><div id="ancien" hidden><button type="button" id="voir-ancien">Afficher le début du texte</button><div id="ancien-fil"></div></div><div id="fil"></div></div></div>
         <div id="maj-ligne" hidden><span>Nouvelle version prête.</span><button type="button" id="maj-ligne-bouton">Mettre à jour</button></div>
-        <div id="chercher" hidden>
-          <input id="cherche" type="search" placeholder="Rechercher un mot" aria-label="Rechercher un mot dans le texte" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
-          <span id="compte" aria-live="polite"></span>
-          <button type="button" id="prec" aria-label="Mot trouvé précédent" disabled>▲</button><button type="button" id="suiv" aria-label="Mot trouvé suivant" disabled>▼</button>
+        <div id="haut">
+          <span id="etat"><i></i><span id="etat-mot">Direct</span></span>
+          <!-- 6 déc. 2026 (point 7, décision du soir) : un résumé existe et on retouche « Direct »/« Arrêté » : deux choix, à droite (voir « montrerChoix »). -->
+          <span id="resume-choix" hidden><button type="button" id="resume-suite"><span>Résumer la suite</span></button><button type="button" id="resume-tout"><span>Tout résumer</span></button></span>
+          <!-- 6 déc. 2026 : un formulaire (jamais envoyé) avec une adresse : d'après des retours connus, c'est ce qui fait écrire « Rechercher »
+               sur la touche du clavier de l'iPhone (sinon « retour »). Non vérifié sur iOS 12 ; la touche marche de la même façon dans les deux cas. -->
+          <form id="chercher" action="#" role="search" hidden>
+            <input id="cherche" type="search" placeholder="Rechercher" aria-label="Rechercher un mot dans le texte" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+            <button type="button" id="compte" aria-live="polite" aria-label="Mot trouvé suivant"></button>
+          </form>
         </div>
-        <div id="carte" hidden><div>
-          <p>Je n’entends pas bien.</p>
-          <p class="fort">Parlez ici</p>
-          <p class="promesse">L’app n’enregistre rien.</p>
+        <!-- 6 déc. 2026 (point 7) : le résumé, en haut, sous la barre du haut et au-dessus du texte (changement de l'utilisateur) : il ne recouvre jamais le texte. -->
+        <div id="resume" hidden><div id="resume-dedans">
+          <div id="resume-titre"><span>Résumé de l’échange</span><button type="button" id="resume-fermer">Fermer</button></div>
+          <div id="resume-corps">
+            <div id="resume-question" hidden>
+              <p id="resume-question-texte"></p>
+              <div><button type="button" id="resume-valider">Valider</button><button type="button" id="resume-annuler">Annuler</button></div>
+            </div>
+            <p id="resume-texte"></p>
+            <p id="resume-signe" hidden></p>
+            <p id="resume-note" role="status"></p>
+          </div>
         </div></div>
       </div>
       <div id="message" role="alert" hidden></div>
     </div>
     <div id="barre">
-      <span id="etat"><i></i><span id="etat-mot">En direct</span></span>
       <span id="proche" role="alert" hidden>Le téléphone n’entend pas, rapprochez-le.</span>
       <button id="revenir" type="button" hidden><svg viewBox="0 0 18 18" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v13M3 9.5l6 6 6-6"/></svg>Revenir au direct<span id="depuis" hidden></span></button>
-      <button id="montrer" type="button"><span id="montrer-1">Parlez</span><span id="montrer-2">ici</span></button>
       <button id="effacer" type="button" hidden>Effacer</button>
       <button id="arreter" type="button"><i></i>Arrêter</button>
     </div>
@@ -345,6 +411,28 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   var SILENCE = 20000;            /* sans aucun mot depuis 20 s : conseiller de rapprocher le téléphone */
   var OUBLI = 600000;             /* sans aucun mot depuis 10 min : arrêter, car le service fait payer le silence */
   var DELAIS = [500, 1000, 2000, 4000, 8000];   /* attente avant chaque nouvel essai de connexion */
+  /* 6 déc. 2026 (demande : « transcrit correctement du 1er coup ») : un mot du brouillon n'est montré que si lui et tous les mots
+     d'avant n'ont pas changé depuis STABLE (0,7 s). Voir « stabilisation ». */
+  var STABLE = 700;
+  var PATIENCE = 2500;            /* brouillon qui change sans arrêt : un mot qui attend depuis 2,5 s est montré quand même */
+  /* 6 déc. 2026 (mesure du défilement) : quand beaucoup de mots deviennent prêts en même temps (souvent après la correction d'un mot
+     plus haut), ils arrivaient d'un coup (jusqu'à 3 lignes), plus que la place vide gardée sous le texte : le défilement devait sauter.
+     Ils sont maintenant montrés par paquets d'une ligne au plus (autant de lettres qu'en tient une ligne, voir lettresParLigne, et
+     jamais après la fin d'une phrase), un paquet toutes les ESPACE millièmes de seconde. Seuls les mots retenus ainsi prennent ce
+     retard en plus. */
+  var ESPACE = 240;
+  /* 6 déc. 2026 (demande : plusieurs personnes à table) : comment le service découpe la parole en morceaux définitifs.
+     'turn_prediction' : il coupe quand il estime, d'après le sens, que la personne a fini de parler, sans attendre un long silence
+     (les silences comptent toujours). Les voix sont donc confirmées plus tôt quand les gens s'enchaînent. Même modèle, même prix.
+     Lu dans la documentation d'ElevenLabs le 6 déc. 2026, PAS ENCORE ESSAYÉ avec le vrai service. Pour revenir en arrière : 'vad'.
+     Si le service refuse ce réglage, l'app revient d'elle-même à 'vad' (voir « decoupageRefuse »). */
+  var DECOUPAGE = 'turn_prediction';
+  /* 6 déc. 2026 (consigne 1, plusieurs personnes à table) : quand la connexion repart (coupure d'Internet, « Écouter » après « Arrêter »)
+     alors que du texte est déjà à l'écran, on donne au service la fin de ce texte (REPRISE_TEXTE caractères au plus, champ
+     « previous_text » du premier morceau de son). La documentation d'ElevenLabs le propose exactement pour « reprendre après une
+     erreur de réseau » et conseille moins de 50 caractères ; aucun coût indiqué. Le service ne repart donc plus de zéro au milieu
+     d'une phrase. À ESSAYER AVEC LE VRAI SERVICE. 0 pour ne plus l'envoyer. */
+  var REPRISE_TEXTE = 50;
   var TOURS_GARDES = 60;          /* au-delà, les plus vieilles phrases sont effacées (vieux téléphone) */
   var TOURS_PAUSE = 300;          /* pendant une pause de lecture on en garde plus, mais pas sans fin (pause oubliée pendant des heures) */
   var TOUR_MAX = 4000;            /* un texte sans aucun point est quand même rangé en morceaux, pour que l'affichage reste rapide */
@@ -364,7 +452,8 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 
   /* ===== Les clés =====
      Elles ne sont jamais dans ce fichier. Elles arrivent par le lien de préparation
-     (…/#e=clé), sont rangées dans ce navigateur, puis effacées de l'adresse. */
+     (…/#e=clé&g=clé), sont rangées dans ce navigateur, puis effacées de l'adresse.
+     6 déc. 2026 : « e » = ElevenLabs (transcription), « g » = Groq (résumé). */
   var RANGEMENT = 'capito.', memoire = {};
   function lire(nom) {
     try { return localStorage.getItem(RANGEMENT + nom) || ''; } catch (e) { return memoire[nom] || ''; }
@@ -375,6 +464,23 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       if (valeur) { localStorage.setItem(RANGEMENT + nom, valeur); } else { localStorage.removeItem(RANGEMENT + nom); }
     } catch (e) { /* stockage interdit : la clé reste en mémoire jusqu'à la fermeture */ }
   }
+  /* ===== Plusieurs onglets (6 déc. 2026, point 11) =====
+     Tous les onglets Safari de l'app partagent le même rangement. « capito.rev » est un numéro de version, jamais effacé,
+     augmenté à chaque rangement du texte et à chaque effacement. Chaque onglet note le numéro qu'il a lu ou écrit en dernier
+     (revVue). Si le numéro rangé est différent, un autre onglet a écrit entre-temps : cet onglet ne range rien par-dessus,
+     il relit d'abord (synchroniser, plus bas). Exemple : un vieil onglet resté en arrière-plan depuis hier revient ;
+     il ne remet pas son vieux texte à la place de celui écrit ce matin dans un autre onglet. */
+  var revVue = 0, rangementCasse = false;
+  function revRangee() { return parseInt(lire('rev'), 10) || 0; }
+  function aJour() { return rangementCasse || revRangee() === revVue; }
+  /* Appelé juste AVANT d'écrire ou d'effacer le texte : si Safari ferme la page entre les deux, les autres onglets relisent
+     seulement le même texte (sans danger) ; dans l'autre ordre, ils pourraient écrire par-dessus le neuf. */
+  function nouvelleRev() {
+    revVue = revRangee() + 1;
+    ranger('rev', String(revVue));
+    /* Navigation privée de Safari 12 : rien ne peut être rangé. Chaque onglet garde alors seulement sa mémoire, sans comparaison. */
+    if (revRangee() !== revVue) { rangementCasse = true; }
+  }
   var Contexte = window.AudioContext || window.webkitAudioContext;
   var surMac = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);     /* ouvert par « Ouvrir sur ce Mac » */
   var microPossible = !!(Contexte && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
@@ -382,16 +488,18 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   function recevoirLien() {
     var morceaux = location.hash.slice(1).split(/&(?:amp;)?/), recu = {}, i, m, vu = false;
     for (i = 0; i < morceaux.length; i++) {
-      m = /^([es])=(.+)$/.exec(morceaux[i]);
+      m = /^([esg])=(.+)$/.exec(morceaux[i]);
       /* « s= » : clé d'un service retiré le 5 décembre 2026, venue d'un vieux lien. Pas gardée, seulement effacée de l'adresse. */
       if (m && m[1] === 's') { vu = true; }
       else if (m) {
-        try { recu.e = decodeURIComponent(m[2]).replace(/\s/g, ''); vu = true; } catch (e) { /* lien abîmé */ }
+        try { recu[m[1]] = decodeURIComponent(m[2]).replace(/\s/g, ''); vu = true; } catch (e) { /* lien abîmé */ }
       }
     }
     /* Ouvert dans une messagerie (pas de micro) : l'adresse reste entière, pour « Ouvrir dans Safari ». */
     if (!vu || !microPossible) { return; }
+    /* 6 déc. 2026 (consigne 8) : une clé absente du lien (ou vide) n'efface pas celle déjà rangée. */
     if (recu.e) { ranger('e', recu.e); }
+    if (recu.g) { ranger('g', recu.g); }
     history.replaceState(null, '', location.pathname + location.search);
   }
 
@@ -399,6 +507,29 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
      suit : vrai, le texte défile tout seul ; faux, la personne lit, plus rien ne bouge sous ses yeux.
      loin : pendant la pause, le bas du texte est sorti de l'écran (y revenir reprend le direct). */
   var suit = true, doigt = false, loin = false, decalage = 0, ancienBas = 0, image = null, heure = 0;
+  /* 6 déc. 2026 (revue Fable ultime) : lignes d'une phrase sûre qui attendent leur tour pour s'écrire (voir « reveler »).
+     Le défilement les compte comme du chemin à faire : il prend de l'avance au lieu d'attendre qu'elles soient posées. */
+  var lignesEnAttente = 0, hauteurEnAttente = 0;
+  /* temps entre deux lignes : ESPACE, ou 100 ms quand plus de 2 lignes attendent (un bloc de mots sûrs arrivé d'un coup) */
+  function espaceActuel() { return lignesEnAttente > 2 ? Math.min(ESPACE, 100) : ESPACE; }
+  /* 6 déc. 2026 (consigne 3 : « lent, continu, sans à-coups, et jamais de texte caché »), d'après « glisser » dans maquette-2026-12-06.html :
+     - une place vide (voir --vide) est gardée sous le dernier texte. Le texte neuf s'y écrit tout de suite, en entier :
+       la barre de défilement est déjà en bas, et le texte est « décalé » vers le bas d'autant (decalage), puis il remonte en glissant ;
+     - vitesse visée = la plus petite de VITESSE (70 points par seconde) et « ce qui reste à monter » / DUREE (1,6 s), comme la maquette,
+       PLUS la vitesse à laquelle le texte s'écrit (debit, moyenne qui s'oublie en MEMOIRE secondes) ;
+     - la vitesse change peu à peu : ELAN = 45 points par seconde, chaque seconde ; à l'arrivée elle ralentit en douceur (FREIN) ;
+     - RÈGLE QUI PASSE AVANT TOUT : le dernier texte n'est jamais caché sous le bas de l'écran. Elle est tenue au moment même
+       où le texte est posé dans la page (suivre, appelé dans la même tâche, avant que l'écran ne soit redessiné) :
+       le décalage ne dépasse jamais la place vide. Si plus de texte arrive d'un coup que la place encore libre, le surplus
+       remonte tout de suite (petit saut, rare : par exemple une longue phrase entière sans brouillon avant).
+     Écarts voulus avec la consigne (mesurés le 6 déc. 2026, voir README) : avec la loi de la maquette seule et 80 points de place,
+     le texte prenait du retard dès qu'on parle vite (1,6 s de texte en attente) et la ligne suivante n'avait plus la place : 51 sauts
+     en 75 s de conversation rapide. D'où : le debit ajouté à la vitesse visée ; une place d'environ deux lignes et demie (100 points
+     à la taille normale) ; et, seulement quand la place est remplie à plus de PRESSE (30 %), une accélération permise plus forte
+     (jusqu'à ELAN_PRESSE) et une vitesse plus haute (jusqu'à VITESSE_PRESSE), toujours sans bond.
+     Le glissement est fait par « transform » (fractions de point) : scrollTop, lui, avance par points entiers, donc par crans. */
+  var DUREE = 1.6, VITESSE = 70, ELAN = 45, FREIN = 90, MEMOIRE = 6, PRESSE = 0.3, VITESSE_PRESSE = 220, ELAN_PRESSE = 400;
+  var vitesse = 0, placeVide = 0, debit = 0, debitVu = 0;
   var dernierHaut = 0, phrasesAvant = 0, depuis = 0;
 
   function basMax() { return Math.max(0, defile.scrollHeight - defile.clientHeight); }
@@ -409,6 +540,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     reglerVide(Math.max(0, defile.clientHeight - fil.offsetHeight));
     return fil.offsetHeight - defile.clientHeight;
   }
+  /* doux faux : on se met tout de suite en bas, sans glisser (retour au direct, texte retrouvé). */
   function suivre(doux) {
     var bas, monte, trop;
     if (!suit) {
@@ -422,25 +554,69 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     bas = caler(); monte = bas - ancienBas;
     ancienBas = bas;
     defiler(basMax());
-    if (!doux) { decalage = 0; } else { decalage = Math.max(0, Math.min(decalage + monte, defile.clientHeight)); }
-    if (image === null) { heure = 0; image = requestAnimationFrame(glisser); }
+    if (!doux) { decalage = 0; vitesse = 0; debit = 0; }
+    else {
+      decalage += monte;     /* le texte reste où il était à l'écran ; il glissera ensuite */
+      if (monte > 0) { vieillirDebit(); debit += monte / MEMOIRE; }
+    }
+    tenirLeBas();
+  }
+  /* La règle prioritaire, posée tout de suite (pas une image plus tard) : le texte n'est jamais décalé plus bas que la place vide.
+     Texte qui a raccourci (rare : le brouillon ne recule plus) : il se pose tout de suite à sa place, sans glisser. */
+  function tenirLeBas() {
+    decalage = Math.max(-avance(), Math.min(decalage, placeVide, defile.clientHeight));
+    if (Math.abs(decalage) < 0.05) { decalage = 0; if (!avance()) { vitesse = 0; } }
+    if (image === null && (decalage > 0 || avance())) { heure = 0; image = requestAnimationFrame(glisser); }
     poserDecalage();
+  }
+  /* 6 déc. 2026 (pour l'encadré « Résumé », point 7, et l'écran tourné) : la zone de texte a changé de taille.
+     Le bas du texte suit le bas de la zone, sans saut ; le glissement en cours continue tel quel.
+     Peut être appelée à chaque image d'une animation de hauteur : le texte bouge alors avec elle, aussi doucement qu'elle. */
+  function zoneChangee() {
+    if (!suit) { suivre(false); return; }
+    ancienBas = caler();
+    defiler(basMax());
+    tenirLeBas();
   }
   function poserDecalage() {
-    fil.style.webkitTransform = fil.style.transform = decalage ? 'translate3d(0,' + decalage.toFixed(1) + 'px,0)' : 'none';
+    fil.style.webkitTransform = fil.style.transform = decalage ? 'translate3d(0,' + decalage.toFixed(2) + 'px,0)' : 'none';
   }
+  /* 6 déc. 2026 (revue Fable ultime) : quand des lignes d'une phrase sûre attendent leur tour (voir « reveler »), le texte peut
+     monter de deux lignes au plus AU-DESSUS de sa place de repos (decalage négatif : un peu plus de blanc sous le texte). La ligne
+     suivante a ainsi sa place plus tôt, et le texte ne s'arrête pas entre deux lignes : il glisse d'un seul mouvement.
+     Quand la dernière ligne s'écrit, le texte est de nouveau au-dessus de sa place, et il finit de glisser comme avant. */
+  function avance() { return suit && hauteurEnAttente ? Math.min(hauteurEnAttente, 2 * Math.round(tailleTexte * 1.24)) : 0; }
   function glisser(t) {
-    var dt = heure ? Math.min(50, t - heure) : 16;
+    var dt = (heure ? Math.min(50, t - heure) : 16) / 1000, a = avance(), d = decalage + a;     /* d : chemin jusqu'au point visé */
+    /* plein : la part de la place vide déjà occupée par du texte qui doit encore monter (0 à 1) */
+    var plein = placeVide ? Math.min(1, Math.max(0, d) / placeVide) : 1, presse = Math.max(0, (plein - PRESSE) / (1 - PRESSE));
+    vieillirDebit();
+    /* vitesse visée ; la dernière limite (racine) fait ralentir à l'arrivée sans s'arrêter net */
+    var voulue = Math.min(VITESSE + (VITESSE_PRESSE - VITESSE) * presse, debit + d / DUREE, Math.sqrt(2 * FREIN * Math.max(0, d)));
+    var elan = (ELAN + (ELAN_PRESSE - ELAN) * presse) * dt, frein = elan;
+    /* après s'être pressé, le texte va plus vite que ce qu'ELAN sait arrêter dans ce qui reste : il freine alors juste assez
+       (toujours le même freinage jusqu'à l'arrêt), pour arriver à vitesse nulle, sans s'arrêter net. */
+    if (vitesse > 0 && d > 0) { frein = Math.max(elan, vitesse * vitesse / (2 * d) * dt); }
     heure = t;
-    decalage *= Math.exp(-dt / 110);
-    if (decalage < 0.4) { decalage = 0; }
+    vitesse += Math.max(-frein, Math.min(elan, voulue - vitesse));
+    decalage = Math.max(-a, decalage - vitesse * dt);     /* arrivé : on ne dépasse pas le point visé */
+    if (decalage + a < 0.05) { decalage = -a; vitesse = 0; }
+    if (Math.abs(decalage) < 0.05) { decalage = 0; }
     poserDecalage();
-    image = decalage ? requestAnimationFrame(glisser) : null;
+    image = decalage > 0 || (a && decalage > -a) ? requestAnimationFrame(glisser) : null;
   }
+  /* La vitesse à laquelle le texte s'écrit s'oublie peu à peu quand plus rien n'arrive. */
+  function vieillirDebit() {
+    var t = maintenant();
+    if (debitVu && t > debitVu) { debit *= Math.exp(-(t - debitVu) / 1000 / MEMOIRE); }
+    debitVu = t;
+  }
+  /* La place vide gardée sous le texte (voir le style de #fil) : une ligne nouvelle y est visible en entier tout de suite.
+     Décalé de toute cette place, le dernier texte touche presque le bas de la zone (le dernier paragraphe garde 4 points dessous). */
+  function mesurerPlaceVide() { placeVide = Math.max(0, parseFloat(getComputedStyle(fil).paddingBottom) || 0); }
   function reglerSuivi(oui) {
     suit = oui;
     revenir.hidden = oui || mode !== 'ecoute';     /* écoute arrêtée : pas de « direct » où revenir */
-    $('montrer').hidden = !oui;
     montrerEtat();
     /* 5 déc. 2026 (revue Fable) : le début du texte, resté affiché pendant une lecture, se referme au retour au direct */
     if (oui) { if (mode === 'ecoute') { cacherAnciens(); } suivre(false); return; }
@@ -452,7 +628,10 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   function arreterSuivi() {
     var reste = decalage, pris;
     if (!suit || mode !== 'ecoute' || !blocs.length) { return; }
-    decalage = 0; poserDecalage();
+    /* 6 déc. 2026 : texte monté d’avance de deux lignes au plus (voir « avance ») : il reste où il est, décalé vers le haut, jusqu'au
+       retour au direct (la barre de défilement ne peut pas descendre plus bas que le bas du texte). */
+    if (reste < 0) { if (image !== null) { cancelAnimationFrame(image); image = null; } vitesse = 0; reglerSuivi(false); return; }
+    decalage = 0; vitesse = 0; poserDecalage();
     pris = Math.min(reste, defile.scrollTop);
     if (reste > pris) { reglerVide(vide() + reste - pris); }
     defiler(defile.scrollTop - pris);
@@ -522,6 +701,13 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     }
   }
 
+  /* 6 déc. 2026 : filet de sécurité pour la règle « le dernier texte n'est jamais caché ». Tout changement du texte pendant le direct,
+     d'où qu'il vienne, est suivi avant que l'écran ne soit redessiné (l'observateur est appelé juste après la tâche qui a changé
+     le texte, Safari 12 compris). D'habitude « dessiner » a déjà appelé suivre : rien ne bouge alors en plus. */
+  if (window.MutationObserver) {
+    new MutationObserver(function () { if (suit && mode === 'ecoute') { suivre(true); } })
+      .observe(fil, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+  }
   defile.addEventListener('touchstart', function () { doigt = true; arreterSuivi(); }, { passive: true });
   function lacher(e) {
     doigt = e.touches.length > 0;
@@ -599,6 +785,13 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       }
       if (r[i]) { long = 0; }
     }
+    return r;
+  }
+
+  /* Un texte entier → la liste de ses phrases (une par ligne à l'écran). */
+  function phrasesDe(texte) {
+    var mots = texte.split(' '), sauts = couper(mots, [], Infinity), r = [], i;
+    for (i = 0; i < mots.length; i++) { if (!i || sauts[i]) { r.push(mots[i]); } else { r[r.length - 1] += ' ' + mots[i]; } }
     return r;
   }
 
@@ -782,8 +975,31 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
      si cela échoue encore, on repart d'une page blanche et l'écoute continue. */
   /* ===== Texte gardé 48 heures (5 déc. 2026, demande) =====
      Le texte reste sur ce téléphone (mémoire de Safari, jamais envoyé ailleurs) jusqu'à « Effacer »,
-     ou 48 heures après le dernier mot. Fermer l'app ou recharger la page ne l'efface plus. */
-  var GARDE = 48 * 3600000, gardeMinuterie = null, anciens = [], anciensChanges = false, gardeDernier = '', gardeCout = 0;
+     ou 48 heures après le dernier mot. Fermer l'app ou recharger la page ne l'efface plus.
+     6 déc. 2026 (décision : 48 h PAR PARAGRAPHE) : chaque paragraphe s'efface tout seul 48 heures après SON dernier mot
+     (avant : toute la conversation d'un coup, 48 h après le dernier mot de toute la conversation). Le résumé s'efface 48 heures
+     après avoir été fait. Aucune limite de taille en plus. Voir tropVieux, oublierVieux et nettoyer, plus bas. */
+  var GARDE = 48 * 3600000, gardeMinuterie = null, anciens = [], anciensChanges = false, gardeDernier = '', gardeCout = 0, gardeQuand = 0, conflit = false;
+  var NETTOYAGE = 60000;     /* 6 déc. 2026 : app ouverte, on regarde chaque minute s'il y a un paragraphe ou un résumé à effacer */
+  /* 6 déc. 2026 (point 7, résumé) : le résumé et le point de départ du prochain résumé sont rangés DANS le texte gardé
+     (champ « resume » de « capito.texte ») : relus et effacés avec lui (« Effacer », ou plus aucun paragraphe), gardés 48 h après avoir été faits (6 déc. 2026), et protégés des vieux onglets de la même façon.
+     La variable « resume » et resumeRelu() sont dans le bloc « Résumé de l'échange », plus bas. */
+  /* 6 déc. 2026 (point 12) : l'heure du DERNIER MOT. Les lignes « Écoute reprise. » / « Passage manquant. » et le « … » d'un silence
+     ne sont pas des mots : avant, toucher « Écouter » puis « Arrêter » sans que personne ne parle remettait les 48 heures à zéro. */
+  function dernierMotDe(liste) {
+    for (var i = liste.length - 1; i >= 0; i--) {
+      if (!liste[i].coupure && /[0-9A-Za-zÀ-ÿŒœ]/.test(liste[i].t) && (liste[i].f || liste[i].h)) { return liste[i].f || liste[i].h; }
+    }
+    return 0;
+  }
+  /* Ce qui serait rangé (texte en JSON), ou '' s'il n'y a rien. */
+  function texteARanger() {
+    var i, t = [];
+    for (i = 0; i < tours.length; i++) { if (/\S/.test(tours[i].t)) { t.push(tours[i]); } }
+    if (!t.length && !anciens.length) { return ''; }
+    gardeQuand = dernierMotDe(t) || dernierMotDe(anciens) || gardeQuand || new Date().getTime();
+    return JSON.stringify({ quand: gardeQuand, tours: t, numeros: numeros, fusions: fusions, session: session, plusieurs: plusieurs, dernierNumero: dernierNumero, resume: resume });
+  }
   function garderTexte(tout_de_suite) {
     /* 5 déc. 2026 (revue Fable) : la minuterie déjà lancée n'est plus repoussée. Avant, chaque nouveau mot la remettait
        à 1,5 s : pendant une conversation sans pause, rien n'était rangé (tout était perdu si Safari se fermait d'un coup). */
@@ -791,45 +1007,216 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
        pour qu'il ne prenne jamais plus de 2 % du temps (mesuré : 75 ms pour 4 000 phrases sur un appareil lent → toutes les 3,7 s). */
     if (!tout_de_suite) { if (gardeMinuterie === null) { gardeMinuterie = setTimeout(function () { garderTexte(true); }, Math.max(1500, Math.min(15000, gardeCout * 50))); } return; }
     clearTimeout(gardeMinuterie); gardeMinuterie = null;
-    var i, t = [], d, quand, ecrit, debut = maintenant();
-    for (i = 0; i < tours.length; i++) { if (/\S/.test(tours[i].t)) { t.push(tours[i]); } }
-    if (!t.length && !anciens.length) { return; }     /* seuls « Effacer » et les 48 heures effacent le texte rangé */
-    if (anciensChanges) { try { ranger('anciens', JSON.stringify(anciens)); anciensChanges = false; } catch (e0) { signaler(e0); } }
-    /* 5 déc. 2026 (revue Fable) : les 48 heures partent du dernier mot (ou de la dernière reprise), plus de l'heure du rangement.
-       Avant, verrouiller l'écran ou fermer la page remettait le compte à zéro : un texte regardé chaque jour ne s'effaçait jamais. */
-    d = t.length ? t[t.length - 1] : null;
-    quand = (d && (d.f || d.h)) || new Date().getTime();
+    var ecrit, debut = maintenant();
+    /* 6 déc. 2026 (point 11) : un autre onglet a rangé ou effacé depuis notre dernière lecture : on n'écrit rien par-dessus. */
+    if (!aJour()) { conflitAutreOnglet(); return; }
     try {
-      ecrit = JSON.stringify({ quand: quand, tours: t, numeros: numeros, fusions: fusions, session: session, plusieurs: plusieurs, dernierNumero: dernierNumero });
-      if (ecrit !== gardeDernier) { ranger('texte', ecrit); gardeDernier = ecrit; }     /* rien de neuf : pas d'écriture (vieux téléphone) */
+      ecrit = texteARanger();
+      if (!ecrit) { return; }     /* seuls « Effacer » et les 48 heures effacent le texte rangé */
+      /* 5 déc. 2026 (revue Fable) : les 48 heures partent du dernier mot, plus de l'heure du rangement.
+         Avant, verrouiller l'écran ou fermer la page remettait le compte à zéro : un texte regardé chaque jour ne s'effaçait jamais. */
+      if (ecrit !== gardeDernier || anciensChanges) {     /* rien de neuf : pas d'écriture (vieux téléphone) */
+        nouvelleRev();
+        if (anciensChanges) { ranger('anciens', JSON.stringify(anciens)); anciensChanges = false; }
+        ranger('texte', ecrit); gardeDernier = ecrit;
+      }
     }
     catch (e) { signaler(e); }
     gardeCout = Math.max(0, maintenant() - debut);
   }
-  /* Au lancement : le texte d'avant revient, arrêté, prêt à reprendre (« Écouter ») ou à effacer. */
-  function retrouverTexte() {
-    var g;
+  /* Efface le texte rangé (et son début, et le résumé qui est dedans). */
+  function effacerRange() {
+    nouvelleRev();
+    ranger('texte', ''); ranger('anciens', '');
+    gardeDernier = ''; gardeQuand = 0;
+  }
+  /* 6 déc. 2026 (48 h par paragraphe) : un tour porte des mots (lettres ou chiffres). Les autres sont des lignes techniques :
+     « Écoute reprise. », « Passage manquant. », et le « … » d'un silence. */
+  function aDesMots(t) { return !t.coupure && /[0-9A-Za-zÀ-ÿŒœ]/.test(t.t); }
+  /* Pour chaque tour de « liste » (début du texte puis suite, dans l'ordre), vrai s'il faut l'effacer.
+     - Un paragraphe : 48 heures après son propre dernier mot (f), ou après son début (h) s'il n'a qu'un morceau.
+       defaut : l'heure prise pour un tour sans heure (texte rangé avant le 5 déc. 2026 : l'heure du dernier mot de tout le texte).
+     - Une ligne technique suit le paragraphe qui vient AVANT elle : « Écoute reprise. » ou « Passage manquant. » disent ce qui
+       est arrivé après lui ; sans lui, elles seraient sans objet en tête du texte. Ainsi le texte gardé commence toujours par un
+       paragraphe, et une ligne entre deux paragraphes gardés reste. Seule exception : une ligne au tout début du texte (rien avant,
+       par exemple le « … » d'un silence avant les premiers mots) suit le paragraphe d'après. Sans aucun paragraphe, elle s'efface.
+     - vivant : numéro d'un tour à garder quoi qu'il arrive (pendant une écoute, celui qui s'écrit) ; -1 : aucun. */
+  function tropVieux(liste, defaut, vivant) {
+    var limite = maintenant() - GARDE, r = [], mots = [], i, apres = null, avant = null;
+    for (i = 0; i < liste.length; i++) {
+      mots[i] = aDesMots(liste[i]);
+      if (mots[i]) { avant = r[i] = (liste[i].f || liste[i].h || defaut || 0) <= limite; }
+      else if (avant !== null) { r[i] = avant; }
+    }
+    for (i = liste.length - 1; i >= 0; i--) {
+      if (mots[i]) { apres = r[i]; } else if (r[i] === undefined) { r[i] = apres === null ? true : apres; }
+    }
+    if (vivant >= 0 && vivant < r.length) { r[vivant] = false; }
+    return r;
+  }
+  /* Le texte rangé, sans ses paragraphes de plus de 48 heures (ni un résumé de plus de 48 heures) ; null s'il ne reste aucun paragraphe
+     (et alors tout le rangement est effacé). g.anciens : le début du texte gardé ; g.oublie : vrai si quelque chose a été retiré
+     (le texte relu doit alors être rangé de nouveau, voir « charger »). */
+  function lireRange() {
+    var g, a, tout, oter, garde = [], i, n;
     try { g = JSON.parse(lire('texte') || 'null'); } catch (e) { g = null; }
-    if (!g || !g.tours || !g.tours.length || !(new Date().getTime() - g.quand < GARDE)) { ranger('texte', ''); ranger('anciens', ''); return false; }
-    try { anciens = JSON.parse(lire('anciens') || '[]'); } catch (e1) { anciens = []; }
+    try { a = JSON.parse(lire('anciens') || '[]'); } catch (e1) { a = []; }
+    if (!(a instanceof Array)) { a = []; }
+    if (g && g.tours && g.tours.length) {
+      tout = a.concat(g.tours);
+      oter = tropVieux(tout, g.quand, -1);
+      n = 0;
+      for (i = 0; i < tout.length; i++) { if (!oter[i]) { garde.push(tout[i]); if (i < a.length) { n++; } } }
+      if (garde.length) {
+        g.oublie = garde.length < tout.length;
+        g.anciens = garde.slice(0, n); g.tours = garde.slice(n);
+        if (!g.tours.length) { g.tours = g.anciens; g.anciens = []; }     /* rare (horloge changée) : la suite est vide, le début devient la suite */
+        /* le résumé : 48 heures après avoir été fait (un résumé rangé avant ce changement : l'heure du dernier mot rangé avec lui) */
+        if (g.resume && g.resume.t && !g.resume.fait) { g.resume.fait = g.quand || maintenant(); }
+        if (g.resume && g.resume.t && maintenant() - g.resume.fait >= GARDE) { g.resume = null; g.oublie = true; }
+        return g;
+      }
+    }
+    if (lire('texte') || lire('anciens')) { effacerRange(); }
+    return null;
+  }
+  /* Affiche le texte rangé g, écoute arrêtée, prêt à reprendre (« Écouter ») ou à effacer. */
+  function charger(g) {
+    var ouvert = resumeOuvert;     /* encadré du résumé ouvert avant la relecture */
+    viderTexte();
+    anciens = g.anciens || [];
     tours = g.tours; numeros = g.numeros || {}; fusions = g.fusions || {}; session = g.session || 0;
     plusieurs = !!g.plusieurs; dernierNumero = g.dernierNumero || 0; provisoires = [];
+    resume = g.resume && g.resume.t ? g.resume : null; gardeQuand = g.quand || 0;     /* le résumé et son point de départ reviennent avec le texte */
+    /* relu tel quel : rien à réécrire ; des paragraphes de plus de 48 h ont été retirés : rangé de nouveau, sans eux (plus bas) */
+    gardeDernier = g.oublie ? '' : texteARanger(); anciensChanges = !!g.oublie;
     fil.className = plusieurs ? '' : 'une-voix';
     mode = 'repos';
+    annulerEffacer(true);
     montrerArrete();
     rendre(true);
     suivre(true);
+    resumeRelu(ouvert);
+    if (g.oublie) { garderTexte(true); }
+  }
+  /* Au lancement : le texte d'avant revient, arrêté. */
+  function retrouverTexte() {
+    var g = lireRange();
+    revVue = revRangee();
+    if (!g) { return false; }
+    charger(g);
     return true;
   }
-  /* Texte trop vieux (app restée ouverte plus de 48 heures) : effacé, sauf pendant une écoute. */
-  function texteTropVieux() {
+  /* 6 déc. 2026 (point 11) : un onglet qui n'écoute pas relit le texte rangé si un autre onglet l'a changé depuis
+     (retour au premier plan, avant « Écouter » ou une relance automatique). Effacé ailleurs (ou plus aucun paragraphe de moins de 48 h) : retour à l'accueil.
+     Rend faux s'il n'y a plus de texte, « relu » si un texte venu d'ailleurs vient d'être affiché, sinon vrai. */
+  function synchroniser() {
     var g;
-    if (mode === 'ecoute' || !tours.length) { return; }
-    try { g = JSON.parse(lire('texte') || 'null'); } catch (e) { g = null; }
-    if (g && new Date().getTime() - g.quand >= GARDE) {
-      terminer(''); ranger('texte', ''); ranger('anciens', ''); viderTexte(); montrerArreter(); montrerAccueil('');
-      chercherVersion();     /* 5 déc. 2026 (revue Fable) : l'accueil revient, comme après « Effacer » */
+    if (rangementCasse || mode === 'ecoute') { return true; }
+    if (revRangee() === revVue) { return true; }
+    clearTimeout(gardeMinuterie); gardeMinuterie = null;
+    g = lireRange();
+    revVue = revRangee();
+    if (g) { charger(g); return 'relu'; }
+    if (mode !== 'accueil' || tours.length) {
+      terminer('');     /* annule aussi une relance automatique en attente */
+      viderTexte(); montrerArreter(); montrerAccueil('');
+      resumeRelu(false);
     }
+    return false;
+  }
+  /* Rangement refusé (un autre onglet a écrit). Rare : seulement si deux onglets sont à l'écran en même temps (ordinateur).
+     Sur l'iPhone, un onglet caché n'écoute plus et ne fait que relire à son retour. Un onglet qui écoutait s'arrête
+     (« Écoute arrêtée. ») puis affiche le texte rangé par l'autre : ses dernières secondes de texte, pas encore rangées, sont perdues. */
+  function conflitAutreOnglet() {
+    if (conflit || document.hidden) { return; }     /* caché : il relira à son retour */
+    conflit = true;
+    setTimeout(function () {
+      conflit = false;
+      if (aJour()) { return; }
+      if (mode === 'ecoute') { terminer('Écoute arrêtée.'); }
+      synchroniser();
+    }, 0);
+  }
+  /* 6 déc. 2026 (48 h par paragraphe) : retire de la mémoire et de l'écran les paragraphes de plus de 48 heures (voir tropVieux),
+     et le résumé fait il y a plus de 48 heures. Rend 'tout' s'il ne resterait aucun paragraphe (rien n'est alors retiré ici),
+     vrai si quelque chose a été retiré, faux sinon.
+     L'écran ne saute pas :
+     - pendant une écoute qui suit le direct, comme quand l'app retire déjà ses plus vieux paragraphes (voir « dessiner ») : le bas
+       du texte reste où il est, rien ne glisse en plus ;
+     - écoute arrêtée, ou personne qui relit plus haut : ce qu'on lit reste à la même place sur l'écran. Seul le paragraphe effacé
+       disparaît ; s'il était en train d'être lu (en haut de l'écran), le texte qui le suit prend sa place, sans bouger. */
+  function oublierVieux() {
+    var na = anciens.length, tout = anciens.concat(tours), oter, i, k, b, ici, haut, n, lu, dessines, change = false, retires = false;
+    if (resume && maintenant() - (resume.fait || gardeQuand || 0) >= GARDE) {
+      resume = null; change = true;
+      if (resumeOuvert && !resumeEnCours) { fermerResume(); }
+    }
+    oter = tropVieux(tout, gardeQuand, mode === 'ecoute' ? tout.length - 1 : -1);
+    for (i = 0; i < oter.length && oter[i]; i++) { /* tous à effacer ? */ }
+    if (tout.length && i === oter.length) { return 'tout'; }
+    if (oter.indexOf(true) < 0) { return change; }
+    haut = defile.scrollHeight; n = fil.offsetHeight; lu = defile.scrollTop;
+    dessines = !!$('ancien-fil').firstChild;
+    for (i = tout.length - 1; i >= na; i--) {
+      if (!oter[i]) { continue; }
+      k = i - na;
+      tours.splice(k, 1);
+      if (k < blocs.length) {
+        b = blocs.splice(k, 1)[0];
+        if (b.ps) { phrasesAvant -= b.ps.length; }
+        enleverBloc(b);
+      }
+    }
+    for (i = na - 1; i >= 0; i--) { if (oter[i]) { anciens.splice(i, 1); retires = true; } }
+    if (retires) { anciensChanges = true; }
+    if (!tours.length && anciens.length) {     /* rare (horloge changée) : seul le début reste ; il devient la suite, redessinée */
+      tours = anciens; anciens = []; anciensChanges = true; retires = true;
+      cacherAnciens(); fil.innerHTML = ''; blocs = []; rendre(true);
+    }
+    /* le premier paragraphe restant n'est plus « la suite » d'un paragraphe effacé : son numéro de voix revient */
+    for (i = 0; i < tours.length && i < blocs.length; i++) {
+      b = blocs[i];
+      if (b.voix && !tours[i].coupure) { etiqueter(b, tours[i], tours[i - 1], b.el.className.indexOf('actuel') >= 0); }
+    }
+    if (retires && dessines) {     /* le début du texte était affiché : redessiné sans les paragraphes effacés */
+      if (anciens.length) { $('ancien-fil').innerHTML = ''; dessinerAnciens(); } else { cacherAnciens(); }
+    }
+    if (!anciens.length) { $('ancien').hidden = true; }
+    dater();
+    if (mode === 'ecoute' && suit) { ancienBas -= n - fil.offsetHeight; }
+    else {
+      if (mode !== 'ecoute' && suit) { caler(); }
+      defiler(Math.max(0, lu - (haut - defile.scrollHeight)));
+    }
+    if (mode === 'ecoute') { suivre(true); bientotRendre(); }
+    /* la recherche ne montre plus les mots trouvés dans un paragraphe effacé */
+    if (marques.length) {
+      if (retires && dessines) { clearTimeout(chercheMinuterie); chercheMinuterie = setTimeout(chercher, 300); }
+      else {
+        ici = marques[marqueIci];
+        marques = marques.filter(function (m) { return document.body.contains(m); });
+        marqueIci = marques.indexOf(ici);
+        if (marqueIci < 0 && marques.length) { marqueIci = 0; marques[0].className = 'ici'; }
+        montrerCompte();
+      }
+    }
+    return true;
+  }
+  /* 6 déc. 2026 (48 h par paragraphe) : le ménage des 48 heures. À l'ouverture (lireRange), au retour au premier plan, et chaque minute
+     tant que l'app est ouverte (aussi pendant une écoute). Il relit d'abord le rangement si un autre onglet l'a changé (« capito.rev ») :
+     un vieil onglet ne range jamais son vieux texte par-dessus. S'il ne reste aucun paragraphe : l'accueil, comme après « Effacer ». */
+  function nettoyer() {
+    var r;
+    if (document.hidden || mode === 'accueil') { return; }
+    if (mode !== 'ecoute' && !synchroniser()) { return; }
+    if (!tours.length && !anciens.length) { return; }
+    r = oublierVieux();
+    if (r === 'tout') {
+      terminer(''); effacerRange(); viderTexte(); montrerArreter(); montrerAccueil('');
+      resumeRelu(false);
+      chercherVersion();     /* 5 déc. 2026 (revue Fable) : l'accueil revient, comme après « Effacer » */
+    } else if (r) { garderTexte(true); }
   }
   function rendre(tout) {
     garderTexte(false);
@@ -912,7 +1299,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       n = numeroDe(t.v);
       el.className = 'tour v' + (n ? (n - 1) % 8 + 1 : 0) + (avant !== null && avant === vraieVoix(t.v) && !t.alinea ? ' suite' : '');
       v = document.createElement('span'); v.className = 'voix'; v.textContent = n || '?'; el.appendChild(v);
-      p = document.createElement('p'); p.textContent = propre(t.t); el.appendChild(p);
+      phrasesDe(propre(t.t)).forEach(function (x) { p = document.createElement('p'); p.textContent = x; el.appendChild(p); });
       f.appendChild(el); avant = vraieVoix(t.v);
     }
     $('voir-ancien').hidden = true; $('ancien').className = 'ouvert';
@@ -944,7 +1331,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   function montrerCompte() {
     var q = $('cherche').value.replace(/^\s+|\s+$/g, '');
     $('compte').textContent = q.length < 2 ? '' : marques.length ? (marqueIci + 1) + '/' + marques.length : '0';
-    $('prec').disabled = marques.length < 2; $('suiv').disabled = marques.length < 2;
+    $('compte').disabled = marques.length < 2;
   }
   function chercher() {
     var q = plierTout($('cherche').value.replace(/^\s+|\s+$/g, '')), noeuds = [], m, i, j, k, txt, plie, debutTrouve, morceau, apres;
@@ -979,19 +1366,23 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     if (k < 0) { return; }
     m = marques[k]; m.className = 'ici';
     r = m.getBoundingClientRect(); z = defile.getBoundingClientRect();
-    defile.scrollTop += r.top - z.top - defile.clientHeight / 3;
+    /* 6 déc. 2026 : clavier ouvert (le champ a la main), il cache le bas de l'écran : le mot est montré juste sous le haut du texte,
+       sinon au tiers de la hauteur. En paysage, au tiers, il passait sous le clavier. */
+    defile.scrollTop += r.top - z.top - (document.activeElement === $('cherche') ? Math.min(40, defile.clientHeight / 3) : defile.clientHeight / 3);
   }
   $('cherche').addEventListener('input', function () { clearTimeout(chercheMinuterie); chercheMinuterie = setTimeout(chercher, 300); });
-  /* 5 déc. 2026 (revue Fable) : la touche « Rechercher » du clavier sautait au 2e mot trouvé (ou montrait encore la recherche d'avant).
-     Elle lance la recherche si elle attend encore, reste sur le mot montré, et ferme le clavier ; ▼ et ▲ servent à avancer. */
+  /* 6 déc. 2026 (demande) : la touche « Rechercher » du clavier mène au mot trouvé suivant (après le dernier, au premier).
+     Si la recherche attend encore (touche appuyée juste après le dernier signe), elle est faite tout de suite et reste sur le premier mot.
+     Le clavier reste ouvert, pour pouvoir appuyer plusieurs fois ; « OK » au-dessus du clavier le ferme, et toucher le compte avance aussi. */
   $('cherche').addEventListener('keydown', function (e) {
     if (e.keyCode !== 13) { return; }
     e.preventDefault();
     if (chercheMinuterie !== null) { chercher(); }
-    $('cherche').blur();
+    else if (marques.length > 1) { allerMarque((marqueIci + 1) % marques.length); }
   });
-  $('suiv').addEventListener('click', function () { if (marques.length) { allerMarque((marqueIci + 1) % marques.length); } });
-  $('prec').addEventListener('click', function () { if (marques.length) { allerMarque((marqueIci - 1 + marques.length) % marques.length); } });
+  $('chercher').addEventListener('submit', function (e) { e.preventDefault(); });     /* le formulaire n'est jamais envoyé */
+  /* 6 déc. 2026 (demande) : les flèches ▲ ▼ sont retirées. Toucher le compte (« 2/5 ») mène au mot trouvé suivant ; après le dernier, au premier. */
+  $('compte').addEventListener('click', function () { if (marques.length > 1) { allerMarque((marqueIci + 1) % marques.length); } });
   /* 5 déc. 2026 (revue Fable) : la recherche prend une ligne au-dessus du texte. Pendant une lecture (suit faux), quand elle
      apparaît ou disparaît (arrêt imprévu, puis relance seule), la ligne lue reste à la même place sur l'écran. */
   function montrerRecherche(oui) {
@@ -1059,6 +1450,10 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   function recevoirTexte(definitifs, essais) {
     var i, mot = false, brouillon = '', sansBruit = filtrerBruits(definitifs, essais);
     definitifs = sansBruit.definitifs; essais = sansBruit.essais;
+    /* 6 déc. 2026 (défaut D) : un premier mot après une reconnexion : la ligne « Passage manquant. » s'écrit juste avant lui */
+    if (coupureAttente && /\S/.test(definitifs.concat(essais).map(function (x) { return x.t; }).join(''))) {
+      tours.push({ coupure: true, h: coupureAttente.h, t: coupureAttente.t }); coupureAttente = null;
+    }
     for (i = 0; i < definitifs.length; i++) {
       ajouter(tours, cle(definitifs[i].v), definitifs[i].t, false, definitifs[i].alinea);
       /* 5 déc. 2026 (revue Fable) : le « … » d'un silence n'est pas un mot entendu : il ne repousse ni « Le téléphone n'entend pas »
@@ -1075,8 +1470,6 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     dernierBrouillon = brouillon;
     if (mot) {
       motEntendu();
-      /* Les premiers mots prennent la place du message ; montré en pleine conversation, il reste au moins 4 secondes, le temps d'être lu. */
-      if (carteVisible && maintenant() > carteJusque) { montrerCarte(false); }
     }
     bientotRendre();
   }
@@ -1093,28 +1486,47 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     for (var i = 0; i < provisoires.length; i++) { ajouter(tours, provisoires[i].v, provisoires[i].t); }
     provisoires = []; dernierBrouillon = '';
   }
-  /* Nouvelle connexion : le service ne reconnaît plus les voix d'avant, les numéros repartent. */
+  /* Nouvelle connexion : le service ne reconnaît plus les voix d'avant, les numéros repartent à 1.
+     6 déc. 2026 (décision de l'utilisateur) : vrai aussi pour une reprise discrète (voir « reprendreDiscret »), mais sans rien
+     écrire : les voix de la nouvelle connexion reprennent les numéros déjà vus, dans l'ordre où elles parlent (première voix
+     entendue → 1, deuxième → 2…) ; un numéro au-delà de ceux déjà vus est nouveau. Les numéros ne montent donc plus sans fin.
+     Les anciens paragraphes gardent leur numéro (chaque voix est rangée avec le numéro de sa connexion, voir « cle »). */
+  /* 6 déc. 2026 (revue Fable, défaut D) : la ligne « Passage manquant. » attend ici le premier mot qui suit la reconnexion.
+     Avant, elle était écrite dès la reconnexion : après un appel ou un écran verrouillé, « Arrêter » sans nouveau mot laissait
+     le texte finir par « Passage manquant. Les voix repartent à 1. » alors que rien ne suivait (et elle était rangée ainsi).
+     Elle n'est ni montrée ni rangée tant qu'aucun mot (ou brouillon) n'est arrivé. « Écoute reprise. » (la personne a touché
+     « Écouter ») reste écrite tout de suite : c'est la réponse à son toucher. */
+  var coupureAttente = null;
   function nouvelleSession(coupure) {
-    var parle = plusieurs, d;
+    var parle = plusieurs || !!(coupureAttente && coupureAttente.parle), d;
     if (coupure) {
       figerProvisoires();
       d = tours[tours.length - 1];
-      if (!d || !d.coupure) {
+      /* 6 déc. 2026 : rien n'a encore été écrit (connexion refaite avant le premier mot) : il ne manque aucun passage */
+      if (d && !d.coupure) {
         /* « reprise » : la personne avait touché « Arrêter » ; ce n'est pas une panne. */
-        tours.push({ coupure: true, h: maintenant(), t: (coupure === 'reprise' ? 'Écoute reprise.' : 'Passage manquant.') + (parle ? ' Les voix repartent à\u00a01.' : '') });
+        if (coupure === 'reprise') {
+          coupureAttente = null;
+          tours.push({ coupure: true, h: maintenant(), t: 'Écoute reprise.' + (parle ? ' Les voix repartent à\u00a01.' : '') });
+        } else {
+          coupureAttente = { coupure: true, h: maintenant(), parle: parle, t: 'Passage manquant.' + (parle ? ' Les voix repartent à\u00a01.' : '') };
+        }
       }
       rendre();
     }
-    session++; dernierNumero = 0; restes = [];
+    session++; restes = [];
+    dernierNumero = 0;
   }
   function viderTexte() {
     clearTimeout(rendu); rendu = null;
     fil.innerHTML = '';
-    tours = []; provisoires = []; blocs = []; numeros = {}; fusions = {}; dernierNumero = 0;
+    tours = []; provisoires = []; blocs = []; numeros = {}; fusions = {}; dernierNumero = 0; coupureAttente = null;
     anciens = []; anciensChanges = false; gardeDernier = ''; cacherAnciens(); effacerMarques();
-    ancienBas = 0; decalage = 0; restes = [];
+    ancienBas = 0; decalage = 0; vitesse = 0; restes = [];
     plusieurs = false; dernierBrouillon = '';
     fil.className = 'une-voix';
+    /* 6 déc. 2026 : effacer la conversation efface aussi son résumé ; une réponse de Groq encore attendue est oubliée */
+    resume = null; resumeDemande++; resumeEnCours = false; if (resumeOuvert) { fermerResume(); }
   }
   function ecrireDebut() {     /* avant les premiers mots */
     var debut = document.createElement('div');
@@ -1132,19 +1544,6 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     var d = $('debut'), h = $('defile').clientHeight;
     if (d && h) { d.style.minHeight = Math.max(0, h - 20) + 'px'; }
   }
-
-  /* Le message à montrer à la personne en face : un petit bouton l'affiche ; les premiers mots ou un toucher le retirent. */
-  var carteVisible = false, carteJusque = 0;
-  function montrerCarte(oui) {
-    carteVisible = oui;
-    carteJusque = oui && blocs.length ? maintenant() + 4000 : 0;
-    $('carte').hidden = !oui;
-    $('montrer-1').textContent = oui ? 'Voir' : 'Parlez';
-    $('montrer-2').textContent = oui ? 'le texte' : 'ici';
-    if (!oui) { suivre(false); }
-  }
-  $('carte').addEventListener('click', function () { montrerCarte(false); });
-  $('montrer').addEventListener('click', function () { montrerCarte(!carteVisible); });
 
   /* <reechantillonnage> (ce repère sert aux essais)
      Le téléphone capte à 44 100 ou 48 000 mesures par seconde, le service en veut 16 000.
@@ -1291,10 +1690,150 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     if (!garder) { fermerContexte(); }
   }
 
+  /* <stabilisation> (ce repère sert aux essais)
+     6 déc. 2026 (demande : « écrit du premier coup »). Le service réécrit son brouillon plusieurs fois par seconde : des mots
+     apparaissent, changent, disparaissent, reviennent. On ne montre que ce qui ne bouge plus. Règles :
+     - un mot nouveau est montré quand lui et tous les mots d'avant (texte et voix) sont restés pareils pendant « stable »
+       millièmes de seconde (0,7 s) ;
+     - brouillon qui change sans arrêt : un mot qui attend depuis « patience » (2,5 s) est montré quand même, tel qu'il est
+       à cet instant (sinon rien ne s'afficherait tant que le service hésite) ;
+     - un mot montré ne disparaît pas. Si le service le change, il reste tel quel jusqu'à ce que la nouvelle version soit restée
+       pareille pendant « stable » : il est alors remplacé, une seule fois (un remplacement n'est jamais fait « de force »).
+       Si cette nouvelle version est plus courte que ce qui est montré, on attend (« patience » au plus) qu'elle l'ait rattrapé ;
+       les mots montrés qui dépassent au bout restent à l'écran ;
+     - le service retire tout son brouillon : les mots montrés restent. Quand il repart sur une autre parole, les mots montrés
+       sont « lâchés » : lacher() et vider() les rendent, pour qu'ils soient gardés pour de bon au lieu de disparaître.
+       « Autre parole » : le premier mot n'est pas le début de l'ancien (ni l'inverse), et soit il commence par d'autres lettres
+       (« Euh » puis « Au fait »), soit le brouillon était retiré depuis plus de 2 × « stable ». Sinon (« Bonjour » retiré puis
+       « Bonsoir » 0,9 s après) c'est une correction : le mot est remplacé, une fois. Règle supposée, à vérifier avec le vrai service ;
+     - beaucoup de mots nouveaux prêts en même temps (6 déc. 2026) : « paquet » lettres au plus à la fois (un nombre, ou une fonction
+       qui le donne : ce qu'en tient une ligne), toujours au moins un mot, et le paquet s'arrête après une fin de phrase (la phrase
+       suivante commence une ligne) ; le reste suit « espace » millièmes de seconde plus tard. Sans « paquet » ou « espace » nul : pas de limite ;
+     - la phrase définitive, elle, s'affiche toujours tout de suite et en entier (elle ne passe pas par ce calcul). */
+  function creerStabilisateur(stable, patience, paquet, espace) {
+    var vus = [], montres = [], depuis = [], laches = [], ecart = 0, videDepuis = 0, retenu = 0;
+    function pareil(a, b) { return !!a && !!b && a.t === b.t && a.v === b.v; }
+    /* même début de mot, sans majuscules ni ponctuation : « Bon » et « Bonjour, » */
+    function debutPareil(a, b) {
+      a = a.toLowerCase().replace(/[^0-9a-zà-ÿœ]/g, ''); b = b.toLowerCase().replace(/[^0-9a-zà-ÿœ]/g, '');
+      return a.indexOf(b) === 0 || b.indexOf(a) === 0;
+    }
+    /* les mots montrés, après un brouillon retiré depuis longtemps, quand le service passe à une autre parole */
+    function abandonnes(t, premier) {
+      var a = premier.toLowerCase().slice(0, 3), b = montres.length ? montres[0].t.toLowerCase().slice(0, 3) : '';
+      return !vus.length && montres.length && videDepuis && !debutPareil(premier, montres[0].t) && (a !== b || t - videDepuis >= 2 * stable);
+    }
+    return {
+      /* mots : le brouillon entier, [{ v: voix, t: mot }] ; t : l'heure */
+      recevoir: function (mots, t) {
+        var i, garde = true, r = [];
+        if (!mots.length) { videDepuis = videDepuis || t; vus = []; depuis = []; return; }
+        if (abandonnes(t, mots[0].t)) { laches = laches.concat(montres); montres = []; ecart = 0; }
+        videDepuis = 0;
+        for (i = 0; i < mots.length; i++) {
+          garde = garde && i < vus.length && pareil(vus[i], mots[i]);
+          r.push({ v: mots[i].v, t: mots[i].t, h: garde ? vus[i].h : t });
+          /* depuis : l'heure où ce mot a commencé à attendre d'être montré */
+          if (pareil(r[i], montres[i])) { depuis[i] = null; } else if (depuis[i] === null || depuis[i] === undefined) { depuis[i] = t; }
+        }
+        depuis.length = mots.length;
+        vus = r;
+      },
+      /* les mots à montrer maintenant.
+         6 déc. 2026 (revue Fable, défaut A) : sansLimite vrai (arrêt de l'écoute) : les mots prêts mais retenus par le rythme
+         « une ligne toutes les espace ms » sont tous montrés d'un coup ; les mots pas encore stables restent cachés, comme avant. */
+      montrer: function (t, sansLimite) {
+        var n = 0, remplace = false, w, i, fin, compte, place;
+        if (!vus.length) { return montres; }
+        while (n < vus.length) {
+          w = vus[n];
+          if (pareil(w, montres[n])) { n++; }
+          else if (t - w.h >= stable) { if (n < montres.length) { remplace = true; } n++; }
+          else if (n >= montres.length && t - depuis[n] >= patience) { n++; }
+          else { break; }
+        }
+        if (remplace && n < montres.length) {
+          ecart = ecart || t;
+          if (t - ecart < patience) { return montres; }
+        }
+        ecart = 0;
+        /* beaucoup de mots nouveaux d'un coup : une ligne au plus par paquet, un paquet toutes les « espace » ms */
+        if (paquet && espace && n > montres.length && !sansLimite) {
+          if (retenu && t - retenu < espace) { n = montres.length; }
+          else {
+            fin = montres.length; compte = 0; place = typeof paquet === 'function' ? paquet() : paquet;
+            /* place nulle (pas encore la place d'une ligne sous le texte) : rien de nouveau, on réessaie plus tard */
+            while (place && fin < n && (compte === 0 || compte + 1 + vus[fin].t.length <= place)) {
+              compte += (compte ? 1 : 0) + vus[fin].t.length; fin++;
+              if (fin < n && /[.!?…][\s"»”’')\]]*$/.test(vus[fin - 1].t)) { break; }
+            }
+            retenu = fin < n ? t : 0;
+            n = fin;
+          }
+        }
+        montres = vus.slice(0, n).map(function (m) { return { v: m.v, t: m.t }; }).concat(montres.slice(n));
+        for (i = 0; i < n; i++) { depuis[i] = null; }
+        return montres;
+      },
+      /* reste-t-il quelque chose à montrer plus tard, sans nouveau message du service ? */
+      attend: function () {
+        for (var i = 0; i < vus.length; i++) { if (!pareil(vus[i], montres[i])) { return true; } }
+        return false;
+      },
+      /* les mots lâchés (voir plus haut), une seule fois */
+      lacher: function () { var l = laches; laches = []; return l; },
+      /* phrase devenue définitive : on repart de zéro. Rend les mots lâchés (premier : premier mot de la phrase définitive). */
+      vider: function (t, premier) {
+        var l = laches.concat(abandonnes(t, premier || '') ? montres : []);
+        vus = []; montres = []; depuis = []; laches = []; ecart = 0; videDepuis = 0; retenu = 0;
+        return l;
+      }
+    };
+  }
+  /* Des bouts de texte (un par mot, par espace ou par phrase) → la liste des mots, chacun avec sa voix. */
+  function enMots(liste) {
+    var r = [], colle = false;
+    liste.forEach(function (b) {
+      b.t.split(/(\s+)/).forEach(function (x) {
+        if (!/\S/.test(x)) { if (x) { colle = false; } return; }
+        if (colle) { r[r.length - 1].t += x; } else { r.push({ v: b.v, t: x }); }
+        colle = true;
+      });
+    });
+    return r;
+  }
+  /* </stabilisation> */
+
+  /* 6 déc. 2026 : vrai quand le service a refusé nos réglages récents ; on revient alors jusqu'à la fermeture de la page aux réglages
+     du 4 déc. 2026, qui ont marché avec le vrai service : découpage 'vad', pas de « previous_text ».
+     Deux signes de refus :
+     - le message « invalid_request » (la documentation : un modèle qui ne connaît pas turn_prediction répond ainsi puis ferme) ;
+     - par prudence, deux connexions de suite fermées avant « session_started » alors que le laissez-passer a été obtenu
+       (donc Internet et la clé marchent) : un refus à l'ouverture, que la documentation ne décrit pas mais qu'on ne veut pas
+       voir tourner sans fin.
+     Ce repli n'a lieu qu'une fois : avec les anciens réglages, un nouveau refus est un vrai refus (annoncé, sans nouvel essai),
+     et des coupures continuent d'être traitées comme des coupures.
+     6 déc. 2026 (revue Fable, point 4) : repriseRefusee : vrai quand le service a refusé (refus de type « service », ni la clé
+     ni le crédit) une connexion qui venait d'envoyer « previous_text ». On ne l'envoie plus jusqu'à la fermeture de la page
+     (le découpage, lui, est gardé). Avant, l'app affichait un refus à chaque « Écouter » tant que le texte gardé était là.
+     Ces deux replis se font en silence et tout de suite (voir « reprendreDiscret ») : la personne ne voit rien. */
+  var decoupageRefuse = false, fermeturesAvantDebut = 0, repriseRefusee = false;
+  /* La fin du texte déjà à l'écran (pour « previous_text »), coupée entre deux mots ; vide s'il n'y a rien. */
+  function texteRecent() {
+    var ps = fil.querySelectorAll('.tour p'), t = '', i;
+    for (i = ps.length - 1; i >= 0 && t.length < REPRISE_TEXTE; i--) {
+      if (!/^[\s…]*$/.test(ps[i].textContent)) { t = ps[i].textContent + ' ' + t; }     /* « … » (silence) : pas un texte */
+    }
+    t = t.replace(/\s+/g, ' ').replace(/^ | $/g, '');
+    if (t.length > REPRISE_TEXTE) { t = t.slice(t.length - REPRISE_TEXTE).replace(/^\S*\s/, ''); }
+    return t;
+  }
+
   /* ===== Le service (ElevenLabs) =====
      Il reçoit (clé, suite) et rend { envoyer, fermer, veiller }.
      suite.pret() : il écoute ; suite.vie() : il a répondu quelque chose ;
-     suite.perdu() : connexion tombée, on réessaiera ; suite.refus(raison) : inutile de réessayer. */
+     suite.perdu() : connexion tombée, on réessaiera ; suite.refus(raison) : inutile de réessayer ;
+     suite.discret(toutDeSuite) : 6 déc. 2026, on refait la connexion sans rien dire (réglage refusé, silence signalé par le service). */
 
   /* Un message que le code ne sait pas lire ne doit pas arrêter le texte en silence : au 5e, on refait la connexion. */
   function prudent(f, finir) {
@@ -1318,6 +1857,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
      La documentation interdit d'ajouter filter_background_audio quand on sépare les voix (diarize). */
   function ouvrirElevenLabs(laCle, suite) {
     var ws = null, fini = false, attente = [], partiel = [], vus = {};
+    var calme = creerStabilisateur(STABLE, PATIENCE, placeEnLettres, ESPACE), plusTard = null, dernierMontre = '', decoupage = decoupageRefuse ? 'vad' : DECOUPAGE;
+    var demarre = false, recent = decoupageRefuse || repriseRefusee || !REPRISE_TEXTE ? '' : texteRecent();     /* 6 déc. 2026 : voir REPRISE_TEXTE */
+    var texteEnvoye = false;     /* 6 déc. 2026 (point 4) : « previous_text » est parti sur cette connexion */
     var entendu = false;     /* 5 déc. 2026 (revue Fable) : une voix a été mesurée depuis le début de la phrase en cours */
     var REFUS = { auth_error: 'cle', unaccepted_terms: 'service', quota_exceeded: 'credit', invalid_request: 'service', input_error: 'service', chunk_size_exceeded: 'service' };
     /* Fins de session et pannes passagères : on rouvre une connexion (durée maximale d'une session : non chiffrée dans la documentation). */
@@ -1325,12 +1867,28 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 
     function finir(quoi, raison) {
       if (fini) { return; }
+      toutEcrire();     /* 6 déc. 2026 (défaut A) : avant « fini = true », sinon rien n'était écrit à une coupure */
       fini = true;
       fermer();
       suite[quoi](raison);
     }
+    /* 6 déc. 2026 (revue Fable, défaut A) : à l'arrêt, tout ce qui attend son tour à l'écran (fin d'une phrase sûre montrée ligne
+       par ligne, phrases qui attendaient derrière elle, mots du brouillon prêts mais retenus par le rythme) est écrit d'un coup :
+       les phrases complètes deviennent définitives, le reste est donné comme brouillon (l'app le fige à l'arrêt, voir
+       « figerProvisoires »). Avant, une longue phrase sûre suivie de « Arrêter » ou d'un écran verrouillé perdait ses dernières
+       lignes (6 mots gardés sur 44). Appelé par l'app AVANT qu'elle ne change de connexion (voir « ecrireAttente »), puis par fermer(). */
+    var toutEcrit = false;
+    function toutEcrire() {
+      if (fini || toutEcrit) { return; }
+      toutEcrit = true;
+      toutReveler();
+      avancer();
+    }
     function fermer() {
+      toutEcrire();
       fini = true;
+      lignesEnAttente = hauteurEnAttente = 0;     /* plus rien n'attend de cette connexion */
+      clearTimeout(plusTard); plusTard = null;
       if (ws) { ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null; try { ws.close(); } catch (e) { /* déjà fermée */ } ws = null; }
     }
 
@@ -1359,14 +1917,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     }
     /* Phrase sûre, voix pas encore confirmées : chaque mot garde la voix qu'il avait dans le brouillon, pour que rien ne bouge. */
     function garderVoix(texte) {
-      var anciens = [], mots = texte.split(/\s+/).filter(Boolean), a = 0, z = 0, colle = false;
-      partiel.forEach(function (b) {
-        b.t.split(/(\s+)/).forEach(function (x) {
-          if (!/\S/.test(x)) { if (x) { colle = false; } return; }
-          if (colle) { anciens[anciens.length - 1].t += x; } else { anciens.push({ v: b.v, t: x }); }
-          colle = true;
-        });
-      });
+      var anciens = enMots(partiel), mots = texte.split(/\s+/).filter(Boolean), a = 0, z = 0;
       if (!anciens.length) { return bouts(null, texte, false); }
       function pareil(i, j) { return lettres(anciens[i].t) === lettres(mots[j]); }
       while (a < anciens.length && a < mots.length && pareil(a, a)) { a++; }
@@ -1377,22 +1928,93 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
         return { v: anciens[j].v, t: ' ' + t };
       });
     }
+    /* Le brouillon tel qu'on le montre : seulement ses mots stables (voir « stabilisation »). */
+    function brouillonCalme() {
+      return calme.montrer(maintenant(), toutEcrit).map(function (m) { return { v: m.v, t: ' ' + m.t }; });
+    }
+    /* ===== 6 déc. 2026 (point 13) : une phrase sûre longue ne s'affiche plus d'un coup =====
+       Une phrase définitive dont le brouillon n'avait montré qu'une partie apparaissait d'un coup en entier : parfois plusieurs
+       lignes, plus que la place vide sous le texte, et le défilement devait sauter (le début de la phrase sortait par le haut).
+       Maintenant ce que le brouillon montrait reste, et le reste apparaît une ligne à la fois (lettresParLigne, arrêt après une
+       fin de phrase), une ligne toutes les ESPACE millièmes de seconde ; la première ligne tout de suite. Une phrase courte (une
+       ligne) s'affiche donc toujours aussitôt. Pendant ce temps le brouillon suivant attend son tour (l'ordre ne change pas).
+       vis : nombre de mots déjà montrés de la phrase (absent : tout est montré). */
+    var dernierPas = 0;
+    function cachee(s) { return fantome(s.bouts, s.voix); }
+    function toutVu(s) { return s.vis === undefined || cachee(s) || s.vis >= enMots(s.bouts).length; }
+    function resteAReveler() { for (var i = 0; i < attente.length; i++) { if (!toutVu(attente[i])) { return true; } } return false; }
+    function toutReveler() { for (var i = 0; i < attente.length; i++) { delete attente[i].vis; } }
+    function partieVisible(s) {
+      if (toutVu(s)) { return s.bouts; }
+      return enMots(s.bouts).slice(0, s.vis).map(function (m) { return { v: m.v, t: ' ' + m.t }; });
+    }
+    /* une ligne de plus de la première phrase pas encore montrée en entier */
+    function reveler() {
+      var i, s, m, compte = 0, place = placeEnLettres();
+      for (i = 0; i < attente.length && toutVu(attente[i]); i++) { /* cherche la phrase */ }
+      if (i === attente.length || (!place && ESPACE)) { return; }
+      s = attente[i]; m = enMots(s.bouts);
+      if (!ESPACE) { s.vis = m.length; return; }     /* ESPACE nul (essais qui regardent l'écran tout de suite) : tout d'un coup */
+      while (s.vis < m.length && (compte === 0 || compte + 1 + m[s.vis].t.length <= place)) {
+        compte += (compte ? 1 : 0) + m[s.vis].t.length; s.vis++;
+        if (s.vis < m.length && /[.!?…][\s"»”’')\]]*$/.test(m[s.vis - 1].t)) { break; }
+      }
+      dernierPas = maintenant();
+    }
+    /* Des mots deviennent stables sans que le service envoie rien de neuf : on repasse voir, 8 fois par seconde au plus. */
+    function repasser() {
+      var montre, i, signe = '';
+      plusTard = null;
+      if (fini) { return; }
+      if (resteAReveler()) {
+        if (!ESPACE || (maintenant() - dernierPas >= espaceActuel() && placeEnLettres())) { reveler(); avancer(); } else { plusTard = setTimeout(repasser, 60); }
+        return;
+      }
+      montre = calme.montrer(maintenant());
+      for (i = 0; i < montre.length; i++) { signe += montre[i].v + '\u0001' + montre[i].t + '\u0002'; }
+      if (signe !== dernierMontre) { publier([]); } else if (calme.attend()) { plusTard = setTimeout(repasser, 120); }
+    }
+    /* 6 déc. 2026 (revue Fable ultime) : combien de lignes attendent encore de s'écrire (voir « lignesEnAttente ») */
+    function compterAttente() {
+      var k, l = 0, lp = lettresParLigne() || 20;
+      for (k = 0; k < attente.length; k++) {
+        if (!toutVu(attente[k])) { enMots(attente[k].bouts).slice(attente[k].vis).forEach(function (m) { l += m.t.length + 1; }); }
+      }
+      lignesEnAttente = l / lp;
+      hauteurEnAttente = Math.ceil(l / lp) * Math.round(tailleTexte * 1.24);
+      if (hauteurEnAttente && image === null && suit) { heure = 0; image = requestAnimationFrame(glisser); }
+    }
     function publier(definitifs) {
-      var essais = [], i;
+      /* une phrase sûre encore en train d'apparaître : le brouillon d'après attend (le stabilisateur n'est pas consulté, pour qu'il
+         ne croie pas montrés des mots qui ne le sont pas) */
+      var essais = [], i, revele = resteAReveler(), montre = revele ? [] : brouillonCalme();
+      compterAttente();
+      dernierMontre = '';
+      for (i = 0; i < montre.length; i++) { dernierMontre += montre[i].v + '\u0001' + montre[i].t.slice(1) + '\u0002'; }
+      clearTimeout(plusTard); plusTard = revele ? setTimeout(repasser, Math.max(20, espaceActuel() - (maintenant() - dernierPas))) : calme.attend() ? setTimeout(repasser, 120) : null;
       /* 5 déc. 2026 (revue Fable) : le mot inventé dans le silence s'affichait un instant (entre la phrase sûre et ses voix) avant de
          devenir « … », et comptait comme une parole entendue. Il n'est plus montré en attendant. */
-      for (i = 0; i < attente.length; i++) { if (!fantome(attente[i].bouts, attente[i].voix)) { essais = essais.concat(alineaEL(attente[i].bouts)); } }
-      suite.texte(definitifs, essais.concat(alineaEL(partiel)));
+      for (i = 0; i < attente.length; i++) { if (!cachee(attente[i])) { essais = essais.concat(alineaEL(partieVisible(attente[i]))); } }
+      suite.texte(definitifs, essais.concat(alineaEL(montre)));
     }
     /* ElevenLabs découpe aux pauses : chaque morceau (segment) commence une nouvelle prise de parole. */
     function alineaEL(liste) {
       if (!liste.length) { return liste; }
       return [{ v: liste[0].v, t: liste[0].t, alinea: true }].concat(liste.slice(1));
     }
+    /* 6 déc. 2026 : mots montrés puis retirés pour de bon par le service (voir « stabilisation ») : ils restent à l'écran,
+       rangés comme une phrase finie, à leur place dans l'ordre. Rend vrai s'il y en avait. */
+    function garderLaches(l) {
+      if (!l.length) { return false; }
+      attente.push({ n: null, complet: true, voix: true, bouts: l.map(function (m) { return { v: m.v, t: ' ' + m.t }; }) });
+      return true;
+    }
+    /* premier mot d'une liste de bouts */
+    function premierMot(liste) { var t = '', i; for (i = 0; i < liste.length; i++) { t += liste[i].t; } return t.replace(/^\s+/, '').split(/\s/)[0]; }
     function avancer() {     /* les phrases deviennent définitives dans l'ordre, une fois les voix reconnues */
       var d = [];
       var s;
-      while (attente.length && (attente[0].complet || attente.length > 8)) {
+      while (attente.length && ((attente[0].complet && toutVu(attente[0])) || attente.length > 8)) {
         s = attente.shift();
         if (!fantome(s.bouts, s.voix)) { d = d.concat(alineaEL(s.bouts)); }
         /* 5 déc. 2026 (demande) : à la place du mot inventé dans le silence, « … » (une seule fois de suite) */
@@ -1406,19 +2028,23 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       try { d = JSON.parse(e.data); } catch (x) { return; }
       suite.vie();
       switch (d.message_type) {
-      case 'session_started': suite.pret(); break;
+      case 'session_started': demarre = true; fermeturesAvantDebut = 0; suite.pret(); break;
       case 'partial_transcript':
         partiel = bouts(d.words, d.text, false);
         /* un brouillon déjà montré ne disparaît plus quand le service le répète dans le silence qui suit */
         if (!partiel.length) { entendu = false; } else if (voixRecente()) { entendu = true; }
         if (fantome(partiel, entendu)) { partiel = []; }
-        publier([]);
+        calme.recevoir(enMots(partiel), maintenant());
+        if (garderLaches(calme.lacher())) { avancer(); } else { publier([]); }
         break;
       case 'committed_transcript':
         /* Le texte est sûr, les voix confirmées arrivent juste après (diarized_transcript). */
-        if (!vus[d.segment_index]) { attente.push({ n: d.segment_index, complet: false, bouts: garderVoix(d.text || ''), voix: entendu || voixRecente() }); }
+        /* 6 déc. 2026 : mots du brouillon déjà à l'écran (ils restent), le reste apparaît ligne par ligne (voir « reveler ») */
+        i = resteAReveler() ? 0 : calme.montrer(maintenant()).length;
+        if (garderLaches(calme.vider(maintenant(), premierMot([{ t: String(d.text || '') }])))) { i = 0; }
+        if (!vus[d.segment_index]) { attente.push({ n: d.segment_index, complet: false, bouts: garderVoix(d.text || ''), voix: entendu || voixRecente(), vis: i }); if (maintenant() - dernierPas >= espaceActuel()) { reveler(); } }
         partiel = []; entendu = false;
-        publier([]);
+        avancer();
         break;
       case 'diarized_transcript':
         if (vus[d.segment_index]) { break; }
@@ -1427,7 +2053,13 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
         try { voix = bouts(d.words, d.text, true); }
         catch (x) { signaler(x); voix = i < attente.length && attente[i].bouts ? attente[i].bouts : garderVoix(String(d.text || '')); }
         vus[d.segment_index] = true;
-        if (i === attente.length) { attente.push({ n: d.segment_index, voix: entendu || voixRecente() }); partiel = []; entendu = false; }
+        if (i === attente.length) {
+          i = resteAReveler() ? 0 : calme.montrer(maintenant()).length;
+          if (garderLaches(calme.vider(maintenant(), premierMot(voix)))) { i = 0; }
+          attente.push({ n: d.segment_index, voix: entendu || voixRecente(), vis: i, bouts: voix }); partiel = []; entendu = false;
+          if (maintenant() - dernierPas >= espaceActuel()) { reveler(); }
+          for (i = 0; i < attente.length && attente[i].n !== d.segment_index; i++) { /* la place a pu changer */ }
+        }
         attente[i].bouts = voix;
         attente[i].complet = true;
         avancer();
@@ -1435,6 +2067,14 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       case 'speakers_merged': suite.fusion(d.from_speaker_id, d.to_speaker_id); break;
       default:
         if (d.error || REFUS[d.message_type]) { detailler('ElevenLabs', laCle, e.data); }
+        /* Le service refuse la demande alors qu'on vient d'essayer le nouveau découpage : on revient à l'ancien ('vad', qui marchait le
+           4 déc. 2026) et on rouvre la connexion, une seule fois. S'il refuse encore, c'est autre chose : le refus est annoncé comme avant. */
+        if (d.message_type === 'invalid_request' && decoupage !== 'vad' && !decoupageRefuse) { decoupageRefuse = true; finir('discret', true); break; }
+        /* 6 déc. 2026 (point 4) : refus « service » d'une connexion qui a envoyé « previous_text » : on le retire, une seule fois. */
+        if (REFUS[d.message_type] === 'service' && texteEnvoye && !repriseRefusee) { repriseRefusee = true; finir('discret', true); break; }
+        /* 6 déc. 2026 (point 6) : le service ferme parce qu'il n'entend aucun son depuis un moment (pièce silencieuse) : ce n'est
+           pas une panne. Nouvelle connexion sans message, sans « Passage manquant » (rien n'a été dit), numéros des voix gardés. */
+        if (d.message_type === 'insufficient_audio_activity') { finir('discret', false); break; }
         if (REFUS[d.message_type]) { finir('refus', REFUS[d.message_type]); }
         else if (PASSAGER[d.message_type] || (d.error && d.message_type !== 'commit_throttled')) { finir('perdu'); }
       }
@@ -1443,10 +2083,14 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       try {
         ws = new WebSocket('wss://api.elevenlabs.io/v1/speech-to-text/realtime?model_id=scribe_v3_live' +
           '&token=' + encodeURIComponent(jeton) + '&language_code=fr&audio_format=pcm_16000' +
-          '&commit_strategy=vad&diarize=true&keepalive_interval_ms=3000');
+          '&commit_strategy=' + decoupage + '&diarize=true&keepalive_interval_ms=3000');
       } catch (e) { finir('perdu'); return; }
       ws.onmessage = prudent(recevoir, finir);
-      ws.onerror = ws.onclose = function () { finir('perdu'); };
+      ws.onerror = ws.onclose = function () {
+        /* 6 déc. 2026 : fermée avant même de commencer, avec nos réglages récents : voir « decoupageRefuse » */
+        if (!demarre && !fini && !decoupageRefuse && decoupage !== 'vad' && ++fermeturesAvantDebut >= 2) { decoupageRefuse = true; finir('discret', true); return; }
+        finir('perdu');
+      };
     }
 
     /* La clé ne sert qu'à demander un jeton (un laissez-passer à usage unique). */
@@ -1469,20 +2113,30 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     return {
       patience: 15000,
       envoyer: function (son) {
-        ws.send(JSON.stringify({ message_type: 'input_audio_chunk', audio_base_64: enBase64(son), commit: false, sample_rate: FREQUENCE }));
+        var m = { message_type: 'input_audio_chunk', audio_base_64: enBase64(son), commit: false, sample_rate: FREQUENCE };
+        /* « previous_text » : seulement avec le PREMIER morceau de son (la documentation renvoie une erreur sinon). */
+        if (recent) { m.previous_text = recent; recent = ''; texteEnvoye = true; }
+        ws.send(JSON.stringify(m));
         return ws.bufferedAmount;
       },
       veiller: function () { /* le service envoie lui-même un signe de vie toutes les 3 s (keepalive_interval_ms) */ },
+      ecrireTout: toutEcrire,
       fermer: fermer
     };
   }
 
   /* La clé ElevenLabs, rangée par le lien de préparation (vide : pas de clé). */
   function cleService() { return lire('e'); }
+  /* 6 déc. 2026 : la clé Groq (résumé), rangée par le lien de préparation (« g= ») ; vide : pas de clé, pas de résumé (le toucher sur « Direct » / « Arrêté » ne fait rien). */
+  function cleResume() { return lire('g'); }
 
   /* ===== La connexion : ouvrir, surveiller, reprendre ===== */
   var lien = null, pret = false, numeroLien = 0, echecs = 0, dejaPret = false, trou = false;
   var attenteSon = [], reprise = null, derniereVie = 0, pretDepuis = 0;
+  var discret = false;     /* 6 déc. 2026 : la connexion en cours est refaite sans rien dire (voir « reprendreDiscret ») */
+  var dernierEnvoi = 0;     /* 6 déc. 2026 : heure du dernier son parti vers le service (voir « boucherTrou ») */
+  var dernierVide = 0;      /* 6 déc. 2026 (revue Fable) : dernière fois où tout le son envoyé était bien parti (rien en attente dans le téléphone) */
+  var SERVICE_MUET = 60000; /* filet : service muet 60 s alors que le son part bien (voir « veiller ») */
 
   function envoyerSon(son) {
     if (!pret) {
@@ -1492,8 +2146,24 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     }
     try {
       /* Près de 10 secondes de son coincées dans le téléphone : Internet ne passe plus. */
-      if (lien.envoyer(son) > 400000) { perdu(); }
+      var reste = lien.envoyer(son);
+      if (reste > 400000) { perdu(); return; }
+      dernierEnvoi = maintenant();
+      if (!reste) { dernierVide = dernierEnvoi; }
     } catch (e) { perdu(); }
+  }
+  /* 6 déc. 2026 (décision de l'utilisateur : les numéros des voix ne doivent plus bouger dans un long silence).
+     Documentation d'ElevenLabs (guide « Transcripts and commit strategies », « Keeping the connection alive during silence ») :
+     « Keepalives are not a free-running ping: you must keep streaming audio (silence frames are fine). » et « the server closes
+     the connection after 15 seconds without any client messages » (limite non réglable). Une reconnexion fait perdre les voix.
+     Le micro envoie déjà tout, silence compris (aucun tri : un micro qui ne donne que des zéros part tel quel, 5 morceaux par seconde).
+     Seul trou possible : le micro qui ne donne plus rien du tout (moteur de son en pause, téléphone qui rame). Au-delà de 4 s,
+     la surveillance relance le micro (voir « veiller ») ; avant, ce bouche-trou envoie du silence (des zéros) pour le temps
+     manquant, dès 2 s sans envoi : la connexion n'attend jamais. Prix : inchangé, le silence envoyé remplace seulement les secondes
+     que le micro aurait envoyées (jamais plus de son que de temps écoulé). */
+  function boucherTrou(t) {
+    var n = Math.min(ATTENTE_MAX, Math.floor((t - dernierEnvoi) / 200)), i;
+    for (i = 0; i < n && pret; i++) { envoyerSon(new Int16Array(MORCEAU)); }
   }
   function connecter() {
     var moi = ++numeroLien, laCle = cleService();
@@ -1511,6 +2181,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
         texte: pourMoi(recevoirTexte),
         fusion: pourMoi(fusionner),
         perdu: pourMoi(perdu),
+        discret: pourMoi(reprendreDiscret),
         refus: pourMoi(refuse)
       });
     } catch (e) {     /* ouverture impossible : traitée comme une coupure, avec un nouvel essai plus tard */
@@ -1519,31 +2190,75 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   }
   function connecte() {
     var garde = attenteSon, i, moi = numeroLien;
+    var sansBruit = discret;
     if (pret) { return; }
+    discret = false;
     nouvelleSession(trou);
     pret = true; dejaPret = true; trou = false;
-    /* dernierMot repart (conseil « rapprochez-le ») ; le compte des 10 minutes de silence payé (muet), lui, continue. */
-    pretDepuis = dernierMot = maintenant();
-    attenteSon = [];
-    alerter('');
+    /* dernierMot repart (conseil « rapprochez-le ») ; le compte des 10 minutes de silence payé (muet), lui, continue.
+       6 déc. 2026 : reprise discrète : rien ne change à l'écran (le conseil « rapprochez-le », s'il était là, reste). */
+    pretDepuis = maintenant();
+    if (!sansBruit) { dernierMot = pretDepuis; }
+    if (!sansBruit || !message.hidden) { alerter(''); } else { montrerEtat(); }     /* un message d'avant (« Coupure… ») s'en va */
+    attenteSon = []; dernierEnvoi = dernierVide = maintenant();
     for (i = 0; i < garde.length && pret && moi === numeroLien; i++) { envoyerSon(garde[i]); }
+  }
+  /* 6 déc. 2026 (revue Fable, défaut A) : avant de quitter une connexion (arrêt, coupure, reprise discrète), tout ce qu'elle gardait
+     en attente est écrit à l'écran (voir « toutEcrire »). Doit venir AVANT « numeroLien++ » et « mode = 'repos' » : après, ce
+     qu'elle envoie n'est plus écouté (voir « pourMoi »), et c'est ainsi que la fin des longues phrases se perdait. */
+  function ecrireAttente() {
+    if (lien && lien.ecrireTout) { try { lien.ecrireTout(); } catch (e) { signaler(e); } }
   }
   function perdu() {
     if (mode !== 'ecoute') { return; }
+    ecrireAttente();
+    /* 6 déc. 2026 (revue Fable ultime) : le brouillon à l'écran est figé et rangé tout de suite. Sinon, un arrêt pendant la
+       reconnexion le faisait disparaître : la NOUVELLE connexion, encore vide, publiait « rien » à la place. */
+    figerProvisoires(); rendre(); garderTexte(true);
     numeroLien++;
     if (lien) { try { lien.fermer(); } catch (e) { signaler(e); } lien = null; }
     if (pret) { trou = true; }
     pret = false;
     if (!cleService()) { connecter(); return; }     /* plus de clé : connecter() le dit et arrête */
+    /* 6 déc. 2026 (revue Fable, point 10) : pas de nom de marque pour la personne ; le détail reste visible sur le Mac seulement. */
     alerter(navigator.onLine === false ? 'Pas d’Internet.'
-      : (echecs >= 3 && !dejaPret ? 'ElevenLabs ne répond pas.'
+      : (echecs >= 3 && !dejaPret ? 'Pas de connexion, nouvel essai…'
       : 'Coupure, ça revient…'));
+    discret = false;
     clearTimeout(reprise);
     reprise = setTimeout(connecter, DELAIS[Math.min(echecs, DELAIS.length - 1)]);
     echecs++;
   }
+  /* 6 déc. 2026 (revue Fable, points 4 et 6) : on refait la connexion sans rien montrer : ni message, ni « Passage manquant »,
+     ni « Les voix repartent à 1 ». Deux cas :
+     - toutDeSuite vrai : le service a refusé un réglage récent (découpage, « previous_text ») ; il est retiré (une fois) ;
+     - toutDeSuite faux : le service a fermé faute de son (« insufficient_audio_activity ») : personne ne parlait, rien n'est perdu.
+       Attente qui s'allonge comme pour une coupure (s'il refermait aussitôt, cela ne tourne pas vite sans fin).
+     Le son capté pendant la reconnexion est gardé et envoyé ensuite (5 secondes au plus), comme après une coupure.
+     Les voix (6 déc. 2026, décision de l'utilisateur) : le service les renumérote à chaque connexion ; sa documentation ne prévoit
+     rien pour reconnaître une voix d'une connexion à l'autre (dans une connexion : « Ids are never reused »). Avant, les numéros à
+     l'écran continuaient (3, 4… après 1 et 2) et montaient sans fin au fil d'un long repas calme. Maintenant ils sont repris dans
+     l'ordre (voir « nouvelleSession ») : première voix entendue → 1, deuxième → 2… sans message.
+     CE QUI RESTE IMPOSSIBLE : après une reconnexion, le « 1 » peut être une autre personne que le « 1 » d'avant. L'app ne peut pas
+     le savoir. C'est pourquoi on évite les reconnexions : le son part sans arrêt, silence compris (voir « boucherTrou »). */
+  function reprendreDiscret(toutDeSuite) {
+    if (mode !== 'ecoute') { return; }
+    ecrireAttente();
+    figerProvisoires(); rendre(); garderTexte(true);     /* 6 déc. 2026 (revue Fable ultime) : voir « perdu » */
+    numeroLien++;
+    if (lien) { try { lien.fermer(); } catch (e) { signaler(e); } lien = null; }
+    pret = false;
+    if (!cleService()) { connecter(); return; }
+    /* une coupure déjà en cours (trou) reste annoncée ; sinon rien à dire */
+    discret = !trou;
+    montrerEtat();
+    clearTimeout(reprise);
+    reprise = setTimeout(connecter, toutDeSuite ? 0 : DELAIS[Math.min(echecs++, DELAIS.length - 1)]);
+  }
+  /* 6 déc. 2026 (demande) : clé refusée → une seule phrase simple, rien d'autre (la réponse exacte du service reste visible sur le Mac
+     seulement, voir « detailler ») ; crédit épuisé → une autre phrase, distincte. Pas d'Internet : « Pas d’Internet. » (voir « perdu »). */
   function refuse(raison) {
-    terminer({ cle: 'ElevenLabs refuse la clé.', credit: 'Crédit ElevenLabs épuisé.', service: 'ElevenLabs refuse la connexion.', micro: 'Micro bloqué. Recommencez, puis « Autoriser ».' }[raison]);
+    terminer({ cle: 'La clé API de la transcription ne fonctionne pas.', credit: 'Le crédit de la transcription est épuisé.', service: 'La transcription ne marche pas. Réessayez plus tard.', micro: 'Micro bloqué. Recommencez, puis « Autoriser ».' }[raison]);
   }
   window.addEventListener('offline', function () { if (mode === 'ecoute' && (pret || lien)) { perdu(); } });
   window.addEventListener('online', function () { if (mode === 'ecoute' && reprise) { connecter(); } });
@@ -1578,8 +2293,16 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     if (pret) { muet += Math.max(0, ecart); compterEcoute(ecart); }
     if (muet > OUBLI) { terminer('Arrêté après 10 minutes de silence.'); return; }
     if (lien) {
-      if (t - derniereVie > lien.patience) { perdu(); return; }
+      /* 6 déc. 2026 (revue Fable) : le service muet n'est une coupure que si le son ne part plus non plus.
+         Documentation d'ElevenLabs (« Event reference », partial_transcript) : « Also sent as a keepalive about once per
+         keepalive_interval_ms when configured » ; et (« Transcripts and commit strategies ») : « Keepalives are driven by the model
+         actually processing the silent audio you send, not a free-running timer ». « About » : pas une promesse ferme. Donc :
+         - connexion pas encore prête, ou son coincé dans le téléphone depuis 5 s : 15 s sans message du service = coupure ;
+         - son qui part bien : on attend 60 s (filet si le service a cessé de travailler sans fermer).
+         La vraie fermeture (onclose), les erreurs et le son coincé (plus de 400 000 octets) restent détectés tout de suite. */
+      if (t - derniereVie > lien.patience && (!pret || t - dernierVide > 5000 || t - derniereVie > SERVICE_MUET)) { perdu(); return; }
       lien.veiller(t);
+      if (pret && t - dernierEnvoi >= 2000) { boucherTrou(t); }
     }
     if (pret) {
       if (echecs && t - pretDepuis > 10000) { echecs = 0; }
@@ -1595,14 +2318,17 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   /* ===== Écrans et messages ===== */
   function montrerEtat() {
     $('proche').hidden = !silence || !suit || !message.hidden;
-    etat.hidden = (!suit && mode === 'ecoute') || !message.hidden || silence;
+    /* 6 déc. 2026 (demande) : « Direct » ou « Arrêté », en haut à gauche, toujours visible (il ne partage plus la place de la barre du bas). */
     etat.className = mode === 'ecoute' ? '' : 'arrete';
-    $('etat-mot').textContent = mode !== 'ecoute' ? 'Arrêté' : pret ? 'En direct' : 'Connexion…';
+    $('etat-mot').textContent = mode !== 'ecoute' ? 'Arrêté' : pret ? 'Direct' : 'Connexion…';
   }
   function alerter(phrase) {
     silence = false;
     message.textContent = propre(phrase);
     message.hidden = !phrase;
+    /* 6 déc. 2026 (revue Fable, point 10) : jamais deux phrases contradictoires (« Le téléphone écoute. » au-dessus de « Pas de
+       connexion… ») : tant qu'un message est affiché, la phrase d'attente du milieu est cachée (sa place reste, rien ne bouge). */
+    if ($('debut')) { $('debut').style.visibility = phrase ? 'hidden' : ''; }
     montrerEtat();
     suivre(true);
   }
@@ -1654,20 +2380,48 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     $('compteur').textContent = 'Écoute sur les 30 derniers jours : ';
     $('compteur').appendChild(duree);
   }
-  var minuterieLosange = null;
+  /* 6 déc. 2026 (demande) : le losange est supprimé. Toucher « Aucun son n’est enregistré sur ce téléphone. » montre le cadre À LA PLACE de la phrase
+     (même endroit, la phrase est cachée, rien ne bouge) ; il se ferme après 5 secondes ou au premier toucher, et la phrase revient. */
+  var minuterieCompteur = null;
   function cacherCompteur() {
-    clearTimeout(minuterieLosange);
+    clearTimeout(minuterieCompteur);
     $('compteur').hidden = true;
-    $('losange').setAttribute('aria-expanded', 'false');
+    $('aucun-son').className = 'discret';
+    $('aucun-son').setAttribute('aria-expanded', 'false');
   }
-  $('losange').addEventListener('click', function () {
+  $('aucun-son').addEventListener('click', function () {
     if (!$('compteur').hidden) { cacherCompteur(); return; }
+    var phrase = $('aucun-son'), cadre = $('compteur');
     montrerCompteur();
-    $('compteur').hidden = false;
-    $('losange').setAttribute('aria-expanded', 'true');
-    clearTimeout(minuterieLosange);
-    minuterieLosange = setTimeout(cacherCompteur, 8000);
+    cadre.hidden = false;
+    /* centré sur la phrase, en hauteur comme en largeur (les deux ont le même parent, « .mots ») */
+    cadre.style.top = Math.round(phrase.offsetTop + (phrase.offsetHeight - cadre.offsetHeight) / 2) + 'px';
+    phrase.className = 'discret cache';
+    phrase.setAttribute('aria-expanded', 'true');
+    clearTimeout(minuterieCompteur);
+    minuterieCompteur = setTimeout(cacherCompteur, 5000);
   });
+  function toucherAilleurs(e) {
+    if (!$('compteur').hidden && !$('aucun-son').contains(e.target)) { cacherCompteur(); }
+  }
+  document.addEventListener('touchstart', toucherAilleurs, true);
+  document.addEventListener('mousedown', toucherAilleurs, true);
+  /* 6 déc. 2026 (demande) : passage en douceur d'un écran à l'autre (voir « .ecran.sort » plus haut). doux faux : tout de suite
+     (ouverture de l'app avec un texte rangé : pas d'animation à l'ouverture). Les essais mettent FONDU à 0, sauf celui du passage. */
+  var FONDU = 500, finFondu = null;
+  function passer(vers, doux) {
+    var de = vers === accueil ? direct : accueil, visible = !de.hidden || de.classList.contains('sort');
+    clearTimeout(finFondu); finFondu = null;
+    accueil.classList.remove('sort'); accueil.classList.remove('entre');
+    direct.classList.remove('sort'); direct.classList.remove('entre');
+    de.hidden = true; vers.hidden = false;
+    if (!doux || !FONDU || !visible) { return; }
+    de.classList.add('sort');            /* reste affiché, et s'efface */
+    vers.classList.add('entre');         /* part de transparent… */
+    void vers.offsetWidth;               /* (le navigateur note cet état de départ) */
+    vers.classList.remove('entre');      /* … et apparaît */
+    finFondu = setTimeout(function () { finFondu = null; de.classList.remove('sort'); }, FONDU + 50);
+  }
   function montrerAccueil(phrase) {
     var sansCle = !cleService();
     mode = 'accueil';
@@ -1680,7 +2434,8 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     $('consigne').textContent = propre(phrase || '');
     $('consigne').hidden = !phrase;
     $('ajouter-cle').hidden = !(sansCle && surMac);
-    direct.hidden = true; accueil.hidden = false;
+    passer(accueil, true);
+    verifierResume();
     montrerCompteur(); cacherCompteur();     /* toujours caché en arrivant sur l'accueil */
   }
   function afficherBarre(enEcoute) {
@@ -1700,19 +2455,24 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 
   /* auto === true : relance automatique. Un toucher donne un événement, donc autre chose que « true ». */
   function demarrer(auto) {
-    var moi, garder;
+    var moi, garder, relu;
     if (mode === 'ecoute') { return; }
     auto = auto === true;
     clearTimeout(relance); relance = null;
     if (!cleService() || !microPossible) { voulu = false; fermerContexte(); montrerAccueil(''); return; }
     if (auto && document.hidden) { return; }     /* écran éteint entre-temps : le retour à l'écran relancera */
+    /* 6 déc. 2026 (point 11) : avant de reprendre, relire le texte rangé (un autre onglet a pu le changer ou l'effacer).
+       Effacé ailleurs : une relance automatique n'a plus lieu d'être ; un toucher sur « Écouter » repart sur une page neuve. */
+    relu = synchroniser();
+    if (!relu && auto) { return; }
     moi = ++tentative;
-    garder = (auto || reprendreMain) && tours.length > 0;   /* relance ou « Écouter » après « Arrêter » : le texte reste */
+    /* relance ou « Écouter » après « Arrêter » (ou texte qu'un autre onglet venait de ranger) : le texte reste */
+    garder = (auto || reprendreMain || relu === 'relu') && tours.length > 0;
     mode = 'ecoute'; voulu = true; seule = auto;
     if (!auto) { pannes = remises = muet = 0; fautes = []; }
     if (!garder) { viderTexte(); }     /* le texte de la fois d'avant disparaît ici */
-    lien = null; pret = dejaPret = silence = false; trou = garder ? (auto ? true : 'reprise') : false; echecs = 0; attenteSon = []; sonRecu = false;
-    accueil.hidden = true; direct.hidden = false;
+    lien = null; pret = dejaPret = silence = discret = false; trou = garder ? (auto ? true : 'reprise') : false; echecs = 0; attenteSon = []; sonRecu = false;
+    passer(direct, true);
     montrerArreter();
     afficherBarre(true);
     message.hidden = true;
@@ -1721,7 +2481,6 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     if (garder) { alerter(''); if (!auto) { reglerSuivi(true); } else { revenir.hidden = suit; montrerEtat(); appuis.arreter = maintenant(); } }
     else {
       ecrireDebut();
-      montrerCarte(false);
       reglerSuivi(true);
     }
     try {
@@ -1755,6 +2514,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   function terminer(phrase, imprevu) {
     if (!imprevu) { voulu = false; clearTimeout(relance); relance = null; }
     if (mode !== 'ecoute') { if (!voulu) { fermerContexte(); } return; }
+    ecrireAttente();     /* 6 déc. 2026 (revue Fable, défaut A) : rien ne doit rester en attente, voir plus haut */
     mode = 'repos';
     tentative++; numeroLien++;
     clearInterval(ronde); clearTimeout(reprise); clearTimeout(gardeMicro); ronde = reprise = gardeMicro = null;
@@ -1762,7 +2522,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     if (lien) { try { lien.fermer(); } catch (e) { signaler(e); } lien = null; }
     pret = false; attenteSon = [];
     if (verrou) { try { verrou.release(); } catch (e2) { /* déjà rendu */ } verrou = null; }
-    montrerCarte(false);
+    suivre(false);     /* 6 déc. 2026 : appelé avant par l'ancien message pour la personne en face (retiré) ; gardé : le texte se recale à l'arrêt */
     figerProvisoires();
     rendre();
     garderTexte(true);
@@ -1822,7 +2582,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   var reprendreMain = false;
   function montrerArrete() {
     if ($('debut')) { enlever($('debut')); }
-    accueil.hidden = true; direct.hidden = false;
+    passer(direct, false);
     afficherBarre(true);
     $('arreter').className = 'reprendre';
     $('effacer').hidden = false;
@@ -1830,6 +2590,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     montrerVersion(); setTimeout(chercherVersion, 1000);     /* nouvelle version : annoncée aussi ici */
     $('arreter').innerHTML = '<i></i>Écouter';
     montrerEtat();
+    verifierResume();
   }
   function montrerArreter() {
     $('effacer').hidden = true; annulerEffacer(true);
@@ -1839,6 +2600,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     montrerRecherche(false); if (suit || !$('ancien-fil').firstChild) { cacherAnciens(); }
     $('arreter').className = '';
     $('arreter').innerHTML = '<i></i>Arrêter';
+    verifierResume();
   }
   /* 5 déc. 2026 (demande) : « Effacer » demande une confirmation, dans la barre (pas de fenêtre) :
      « Oui, tout effacer » et « Annuler » ; sans réponse, tout revient comme avant après 8 secondes. */
@@ -1846,7 +2608,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   /* 5 déc. 2026 (revue Fable) : deux appuis à moins de 0,4 s sur le même bouton ne comptent que pour un.
      Sans cela, un double appui (doigt qui tremble) sur « Effacer » effaçait tout sans vraie confirmation, et sur « Arrêter »
      relançait l'écoute aussitôt. Pareil quand le bouton vient de changer tout seul sous le doigt (relance, fin des 8 secondes). */
-  var appuis = { arreter: 0, effacer: 0 };
+  var appuis = { arreter: 0, effacer: 0, resume: 0 };
   function tropVite(nom) {
     var t = maintenant(), vite = Math.abs(t - appuis[nom]) < 400;
     if (!vite) { appuis[nom] = t; }
@@ -1856,7 +2618,6 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     clearTimeout(effacerMinuterie); effacerMinuterie = null;
     if (!$('effacer').classList.contains('sur')) { return; }
     $('effacer').classList.remove('sur'); $('effacer').textContent = 'Effacer';
-    etat.style.display = '';
     if (!muet && mode !== 'ecoute') { $('arreter').className = 'reprendre'; $('arreter').innerHTML = '<i></i>Écouter'; }
   }
   $('effacer').addEventListener('click', function () {
@@ -1864,14 +2625,13 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     if (!$('effacer').classList.contains('sur')) {
       $('effacer').classList.add('sur'); $('effacer').textContent = 'Oui, tout effacer';
       $('arreter').className = 'annuler'; $('arreter').innerHTML = '<i></i>Annuler';
-      etat.style.display = 'none';
       effacerMinuterie = setTimeout(function () { annulerEffacer(false); appuis.arreter = maintenant(); }, 8000);
       return;
     }
     annulerEffacer(true);
     terminer('');     /* annule aussi une relance automatique en attente */
     $('effacer').hidden = true;
-    viderTexte(); ranger('texte', ''); ranger('anciens', ''); montrerArreter(); montrerAccueil('');
+    viderTexte(); effacerRange(); montrerArreter(); montrerAccueil('');
     /* 5 déc. 2026 (revue Fable) : plus de recherche forcée ici. La version est maintenant cherchée aussi écoute arrêtée : « Arrêter »
        puis « Effacer » faisait deux appels en quelques secondes. Le cadre de l'accueil est déjà à jour (montrerVersion). */
     chercherVersion();
@@ -1884,6 +2644,333 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     if (mode === 'ecoute') { terminer(''); return; }
     reprendreMain = true; montrerArreter(); demarrer(); reprendreMain = false;
   });
+  /* ===== Résumé de l'échange (6 déc. 2026, point 7) =====
+     Un toucher sur « Direct » ou « Arrêté » (en haut à gauche, sans bouton visible) envoie le texte de la conversation à Groq (et à lui seul, seulement à ce moment-là), qui en fait
+     quelques phrases. L'écoute continue pendant ce temps. Le résumé est rangé avec la conversation (« Effacer » l’efface) ; il s’efface seul 48 h après avoir été fait (6 déc. 2026).
+     resume : { t: le résumé, i: numéro du dernier tour résumé (dans anciens puis tours), n: nombre de signes de ce tour déjà résumés,
+                h: heure de début de ce tour (pour reconnaître le tour), partiel: seule la fin a été résumée } ; null : pas de résumé.
+     Le « point de départ » du résumé suivant est (i, n) : un nouveau résumé ne porte que sur ce qui a été dit après.
+     6 déc. 2026 (48 h par paragraphe) : fait : heure du résumé (il s’efface 48 h après). Des paragraphes effacés avant le point de départ
+     ne le faussent pas : le tour est retrouvé par son heure h ; s’il a lui-même été effacé, tout ce qui reste est après lui. */
+  var GROQ = 'https://api.groq.com/openai/v1/chat/completions';
+  var MODELE_RESUME = 'openai/gpt-oss-120b';     /* le modèle Groq déjà utilisé par Market Opportunities (lu le 6 déc. 2026) */
+  /* Compte gratuit de Groq : quelques milliers de « tokens » par minute (8 000 à 12 000 selon la consigne, non confirmé).
+     Au-delà de RESUME_MAX signes (≈ 3 500 tokens de français), ou de 30 minutes, seule la fin est résumée, et l'encadré le dit. */
+  var RESUME_MAX = 12000, RESUME_ATTENTE = 40000;
+  /* 6 déc. 2026 (vérification, défaut C) : 25 à 30 mots (35 avant) : un résumé de 35 mots ne tenait pas en entier en 375×553. */
+  var CONSIGNE_RESUME = 'Tu aides une personne âgée malentendante à suivre une conversation. Voici la transcription automatique ' +
+    'd’un échange (certains mots peuvent être mal compris). Résume-le en français simple, en 2 ou 3 phrases courtes, de 25 à 30 mots en tout, jamais plus de 30 : ' +
+    'pas de puces, pas de titre, pas de phrase d’introduction. Quand plusieurs personnes parlent, elles sont désignées par leur numéro ' +
+    '(« la personne 2 »). N’invente rien : ni nom, ni fait absent du texte.';
+  var resume = null, resumeDemande = 0, resumeOuvert = false, resumeEnCours = false;
+  /* 6 déc. 2026 (décision du soir) : confirmation posée en tête de l'encadré : '' (aucune), 'suite' ou 'tout' */
+  var resumeQuestion = '';
+  /* Sur l'accueil, ou sans clé Groq, pas d'encadré ni de choix. */
+  function verifierResume() {
+    if (!cleResume() || mode === 'accueil') { montrerChoix(false); if (resumeOuvert) { fermerResume(); } }
+  }
+  /* Tous les tours gardés (début du texte compris), dans l'ordre. */
+  function tousLesTours() { return anciens.concat(tours); }
+  /* Le texte à résumer, à partir du point de départ : { texte, fin: nouveau point de départ, partiel } ; texte vide : rien de nouveau. */
+  function texteAResumer(depart) {
+    var tout = tousLesTours(), lignes = [], i, t, x, debut = 0, sauf = 0, dernier = -1, partiel = false, texte = '';
+    /* 6 déc. 2026 (point 11) : le tour n'est plus à la même place (texte relu, rangé par un autre onglet) : on le cherche par son heure */
+    if (depart && !(tout[depart.i] && tout[depart.i].h === depart.h)) {
+      for (i = tout.length - 1; i >= 0; i--) { if (tout[i].h === depart.h) { depart = { i: i, n: depart.n, h: depart.h }; break; } }
+    }
+    if (depart && tout[depart.i] && tout[depart.i].h === depart.h) { debut = depart.i; sauf = depart.n; }
+    for (i = debut; i < tout.length; i++) {
+      t = tout[i];
+      if (t.coupure) { continue; }
+      x = propre(i === debut ? t.t.slice(sauf) : t.t);
+      if (!/[0-9A-Za-zÀ-ÿŒœ]/.test(x)) { continue; }     /* « … » d'un silence, ponctuation seule */
+      lignes.push({ x: (plusieurs && numeroDe(t.v) ? 'Personne ' + numeroDe(t.v) + ' : ' : '') + x, quand: t.f || t.h || 0 });
+      dernier = i;
+    }
+    /* trop long : seulement la taille compte (RESUME_MAX signes, pour rester dans la limite gratuite de Groq) ; on garde la fin.
+       6 déc. 2026 (revue Fable) : plus de règle « dernière demi-heure » : avec 48 h gardées, deux paragraphes à plus de 30 min
+       d'écart coupaient le résumé et faisaient dire « elle est trop longue » à tort. « partiel » : seulement si la taille a coupé. */
+    for (i = lignes.length - 1; i >= 0; i--) {
+      if (texte.length + lignes[i].x.length > RESUME_MAX) { partiel = true; if (!texte) { texte = lignes[i].x.slice(-RESUME_MAX); } break; }
+      texte = lignes[i].x + (texte ? '\n' + texte : '');
+    }
+    return { texte: texte, partiel: partiel,
+      fin: dernier < 0 ? depart : { i: dernier, n: tout[dernier].t.length, h: tout[dernier].h } };
+  }
+  /* L'encadré : contenu, puis hauteur (en douceur). note : petite phrase sous le résumé ; question : '', 'suite' ou 'tout' (confirmation en tête).
+     Pendant qu'un nouveau résumé se fait, l'ancien n'est plus montré : « Résumé en cours… » prend sa place (comme la maquette). */
+  function remplirResume(note, question) {
+    var tx = $('resume-texte'), t = resume && !resumeEnCours ? resume.t : '';
+    if (tx.textContent !== t) { tx.textContent = t; tx.scrollTop = 0; }     /* un nouveau résumé se lit depuis le début */
+    $('resume-note').textContent = note || (resume && resume.partiel ? 'Résumé de la fin de la conversation seulement : elle est trop longue.' : '');
+    poserQuestion(question || '');
+    resumeOuvert = true;
+    verifierResume();
+    poserHauteurResume();
+  }
+  /* 6 déc. 2026 (décision du soir) : la confirmation, en tête de l'encadré, au-dessus du résumé qui reste visible (« le texte ci-dessous »). */
+  function poserQuestion(quoi) {
+    /* le résumé « ci-dessous » se montre depuis son début (il avait peut-être été lu jusqu'au bout) */
+    if (quoi && quoi !== resumeQuestion) { $('resume-texte').scrollTop = 0; }
+    resumeQuestion = quoi;
+    $('resume-question').hidden = !quoi;
+    $('resume-question-texte').textContent = quoi === 'tout' ? 'Nous allons effacer le texte ci-dessous pour tout résumer.' :
+      quoi ? 'Nous allons effacer le texte ci-dessous pour résumer la suite.' : '';
+  }
+  /* 6 déc. 2026 (décision du soir) : les deux choix « Résumer la suite » / « Tout résumer », à droite de « Direct »/« Arrêté ».
+     Ils partent dès qu'on touche l'un des deux, ou « Fermer », ou en retouchant « Direct »/« Arrêté » (on change d'avis), ou tout seuls
+     au bout de 8 secondes sans choix (comme « Oui, tout effacer ») : rien ne reste à l'écran sans qu'on le sache. À l'arrêt, ils prennent
+     la place de la recherche ; le mot cherché y est gardé. Celle-ci revient 0,4 s après (voir « tropVite ») : un double appui sur un
+     choix ne tombe pas dans le champ de recherche (le clavier s'ouvrirait). */
+  var choixMinuterie = null, choixRetour = null;
+  function montrerChoix(oui) {
+    var h = $('haut');
+    clearTimeout(choixMinuterie); choixMinuterie = null;
+    if (oui) {
+      clearTimeout(choixRetour); choixRetour = null;
+      $('resume-choix').hidden = false; h.className = 'choix';
+      choixMinuterie = setTimeout(function () { montrerChoix(false); }, 8000);
+      return;
+    }
+    if ($('resume-choix').hidden) { return; }
+    $('resume-choix').hidden = true;
+    clearTimeout(choixRetour);
+    choixRetour = setTimeout(function () { choixRetour = null; if ($('resume-choix').hidden) { h.className = ''; } }, 400);
+  }
+  function fermerResume() {
+    resumeOuvert = false;
+    montrerChoix(false);
+    poserQuestion('');
+    poserHauteurResume();
+  }
+  /* 6 déc. 2026 (point 11) : le texte rangé vient d'être relu (ouverture, autre onglet, effacé ailleurs). Une réponse de Groq encore
+     attendue a déjà été oubliée (viderTexte). L'encadré était ouvert : il montre le résumé relu, sans appel à Groq ; s'il n'y en a plus, il se ferme. */
+  function resumeRelu(ouvert) {
+    if (ouvert && resume && mode !== 'accueil' && cleResume()) { remplirResume(''); }
+    else if (resumeOuvert) { fermerResume(); }
+  }
+  /* La zone de texte rétrécit ou grandit peu à peu (0,3 s) ; à chaque image le bas du texte reste visible (« dernier texte jamais caché »),
+     et pendant une lecture (doigt posé) la ligne lue ne bouge pas. */
+  /* 6 déc. 2026 : à chaque image, zoneChangee() (défilement, point 3) garde le bas du texte visible sans saut. */
+  var hauteurResume = 0, imageResume = null, texteResumeMax = 0, videPris = 0;
+  /* 6 déc. 2026 (vérification, défaut C) : l'encadré peut emprunter une partie de la place vide gardée sous le texte (voir --vide) :
+     le texte descend d'autant, sans jamais être caché. On en laisse toujours assez pour qu'une ligne nouvelle s'y écrive entière
+     (une ligne, l'écart avant une autre personne, et un tiers de ligne de marge, voir « placeEnLettres ») : à la taille normale,
+     101 points de place vide, 74 au moins pendant que le résumé est ouvert, soit 27 points empruntables. Pendant un emprunt,
+     la ligne suivante attend un peu plus que le texte ait glissé avant de s'écrire (supposé sans gêne : à essayer sur l'iPhone). */
+  function videNormal() { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vide')) || 0; }
+  function videMinimum() { var l = Math.round(tailleTexte * 1.24); return l + 18 + Math.round(l / 3); }
+  /* 6 déc. 2026 (revue Fable, fin) : un bandeau est affiché (« Coupure, ça revient… » ou un autre message sous le texte, ou la ligne
+     « Nouvelle version prête » au-dessus) : la zone de texte rétrécit d'autant. Avec la confirmation « Valider » / « Annuler », il ne
+     restait qu'une ligne de la conversation en 375×553 et en paysage. Or, bandeau affiché, aucun texte n'arrive (connexion coupée, ou
+     écoute arrêtée : c'est seulement dans ces cas qu'il s'affiche) : la place gardée pour une ligne nouvelle ne sert pas, l'encadré
+     peut l'emprunter presque en entier (il en reste VIDE_BANDEAU points sous le texte). Le calcul est refait quand le bandeau
+     apparaît, change ou part (voir « surveiller les bandeaux » plus bas). */
+  var VIDE_BANDEAU = 12;
+  function bandeauVu() { return !message.hidden || !$('maj-ligne').hidden; }
+  function poserVidePris(x) {
+    videPris = x;
+    fil.style.paddingBottom = x > 0.05 ? (videNormal() - x).toFixed(1) + 'px' : '';
+    mesurerPlaceVide();
+  }
+  /* 6 déc. 2026 (vérification) : la hauteur voulue de l'encadré, sans rien changer à l'écran. Rend { hauteur, texte } : texte = hauteur
+     donnée au résumé quand il doit défiler (un nombre entier de lignes), 0 s'il tient en entier.
+     Les règles, dans l'ordre :
+     - l'encadré a la hauteur de son contenu (marges comprises : sans elles, son bord du bas était coupé) ;
+     - sous lui, au moins 2 lignes entières de la conversation restent visibles, et le dernier paragraphe en entier s'il tient ;
+     - 6 déc. 2026 (défaut C) : pour que le résumé tienne en entier, l'encadré peut prendre une partie de la place vide sous le texte
+       (emprunt, voir « videMinimum ») ; il n'emprunte que ce qu'il faut ;
+     - 6 déc. 2026 (vérification, remarque 3 de Fable) : le dernier paragraphe entier passe AVANT le résumé entier, tant qu'il tient
+       avec un encadré réduit à 2 lignes du résumé et « ▼ La suite » ; seulement s'il ne tient même pas ainsi (paragraphe très long),
+       on garde 2 lignes entières de la conversation ;
+     - mais l'encadré garde au moins : 2 lignes du résumé et la ligne « ▼ La suite… » ; avec la confirmation en tête, la confirmation
+       et ses boutons en entier, plus 1 ligne du résumé et « ▼ La suite… » ;
+     - si le dernier paragraphe ne tient pas en entier, le bas de l'encadré tombe pile sur le haut d'une de ses lignes (jamais une ligne
+       du dernier texte coupée à moitié). C'est possible parce que le texte est calé en bas : ses lignes sont à des places fixes
+       au-dessus de la place vide gardée sous le texte (« bas » ci-dessous, voir le style de #fil).
+     Rend aussi emprunt : la part de la place vide prise par l'encadré (0 : aucune). */
+  function placeResume(tenir) {
+    var r = $('resume'), dedans = $('resume-dedans'), tx = $('resume-texte'), signe = $('resume-signe');
+    var st = getComputedStyle(dedans), marges = (parseFloat(st.marginTop) || 0) + (parseFloat(st.marginBottom) || 0);
+    var question = !$('resume-question').hidden, montre = tx.textContent !== '';
+    var lr = parseFloat(getComputedStyle(tx).lineHeight) || 25, hs = parseFloat(getComputedStyle(signe).lineHeight) || 22;
+    var entier = montre ? tx.scrollHeight : 0;     /* hauteur du résumé entier */
+    var naturel = dedans.offsetHeight + marges - (signe.hidden ? 0 : signe.offsetHeight) + (montre ? entier - tx.clientHeight : 0);
+    /* plancher : l'encadré le plus petit. 6 déc. 2026 (décision du soir) : avec la confirmation en tête, le résumé peut descendre
+       à 1 ligne (et « ▼ La suite ») : ainsi 2 lignes de la conversation restent visibles même en 375×553. */
+    var mini = question ? 1 : 2, autre = naturel - entier, plancher = entier > mini * lr ? autre + mini * lr + hs : naturel;
+    /* place : hauteur partagée entre l'encadré et les lignes visibles de la conversation (la place vide sous le texte n'en fait pas partie) */
+    var ps = fil.querySelectorAll('.tour p'), p = ps[ps.length - 1], bp, L = 0, bas = 0, dernier = 0, deux = 0;
+    var place = defile.offsetHeight + r.offsetHeight, h, reste, texte = 0, coupe = false, libre = 0, emprunt = 0, voulu, e, garde;
+    if (p) {
+      bp = p.getBoundingClientRect(); L = parseFloat(getComputedStyle(p).lineHeight) || 42;
+      bas = fil.getBoundingClientRect().bottom - bp.bottom; dernier = bp.height;
+      /* la place vide comptée en entier (sans l'emprunt en cours), et la part qu'on peut en prendre */
+      bas += videPris; libre = Math.max(0, videNormal() - (bandeauVu() ? VIDE_BANDEAU : videMinimum()));
+      /* deux : du bas du dernier texte jusqu'au haut de l'avant-dernière ligne (dans le paragraphe d'avant si le dernier n'a qu'une ligne) */
+      deux = dernier > 1.5 * L || ps.length < 2 ? Math.min(dernier, 2 * L) : bp.bottom - ps[ps.length - 2].getBoundingClientRect().bottom + L;
+      place -= bas;
+      /* avec la hauteur actuelle de l'encadré, une ligne du dernier paragraphe est-elle coupée par son bas ? */
+      reste = defile.offsetHeight - bas;
+      reste += videPris;
+      coupe = dernier > reste + 0.5 && reste % L > 0.5 && reste % L < L - 0.5;
+    }
+    /* garde : les 2 lignes gardées sous l'encadré, plus l'écart avant le paragraphe d'une autre personne (18 points) : ainsi, quand une
+       phrase courte arrive après un long paragraphe, l'encadré n'a pas à rapetisser (voir « tenir »). Pas pour une conversation d'une seule phrase. */
+    garde = ps.length > 1 ? Math.max(deux, 2 * L + 18) : deux;
+    voulu = place - Math.max(garde, dernier);     /* place de l'encadré avec le dernier paragraphe entier */
+    if (plancher > voulu + libre) { voulu = place - garde; }     /* même l'encadré le plus petit ne laisse pas le paragraphe entier : 2 lignes seulement */
+    /* emprunt : pour montrer le résumé en entier, ou pour garder l'encadré le plus petit (2 lignes du résumé et « ▼ La suite »).
+       Entre les deux, rien : un résumé qui défile de toute façon n'emprunte pas pour une ligne de plus. */
+    if (naturel > voulu && naturel <= voulu + libre) { emprunt = naturel - voulu; }
+    else if (plancher > voulu) { emprunt = Math.min(libre, plancher - voulu); }
+    place += emprunt;
+    h = Math.min(naturel, Math.max(plancher, voulu + emprunt));
+    if (montre && h < naturel) { texte = Math.max(lr, Math.floor((h - autre - hs) / lr) * lr); h = autre + texte + hs; }
+    reste = place - h;
+    if (p && dernier > reste + 0.5 && reste > L) { reste = Math.floor((reste + 0.5) / L) * L; h = place - reste; }
+    /* tenir : hauteur actuelle de l'encadré, à garder plutôt que de rapetisser quand du texte arrive (voir plus bas), si un emprunt
+       sur la place vide suffit à garder 2 lignes entières dessous, sans couper une ligne du dernier paragraphe */
+    if (tenir && p && h < tenir - 1) {
+      place -= emprunt;
+      e = Math.max(0, tenir - (place - deux));
+      reste = place + e - tenir;
+      if (e <= libre && !(dernier > reste + 0.5 && reste % L > 0.5 && reste % L < L - 0.5)) { h = tenir; emprunt = e; texte = texteResumeMax; }
+    }
+    return { hauteur: Math.max(0, h), texte: texte, coupe: coupe, emprunt: emprunt };
+  }
+  /* « ▼ La suite » tant que le résumé n'est pas lu jusqu'au bout, « ▲ » une fois en bas (même hauteur : rien ne saute). */
+  function majSigneResume() {
+    var tx = $('resume-texte');
+    $('resume-signe').textContent = tx.scrollTop + tx.clientHeight >= tx.scrollHeight - 2 ? '▲ Début du résumé plus haut' : '▼ La suite : faire glisser le résumé';
+  }
+  $('resume-texte').addEventListener('scroll', majSigneResume);
+  /* Pendant que l'encadré est ouvert, le texte de la conversation change (nouvelle ligne, nouveau paragraphe) : on revérifie sa hauteur,
+     au plus 4 fois par seconde. L'encadré rapetisse si le dernier paragraphe a besoin de place ; il ne regrandit pas tout seul quand
+     un nouveau paragraphe commence (sinon il monterait et descendrait à chaque longue phrase), sauf pour ne pas couper une ligne
+     du dernier paragraphe. 6 déc. 2026 (défaut C) : avant de rapetisser, il emprunte si possible un peu de la place vide sous le texte
+     pour garder sa hauteur ; la place empruntée est rendue dès qu'elle ne sert plus.
+     Il reprend sa taille au prochain toucher (« Direct », « Annuler », « Valider »…). */
+  var revoirResume = null;
+  if (window.MutationObserver) {
+    new MutationObserver(function () {
+      if (!resumeOuvert || revoirResume !== null) { return; }
+      revoirResume = setTimeout(function () {
+        var v;
+        revoirResume = null;
+        if (!resumeOuvert || imageResume !== null) { return; }
+        v = placeResume(hauteurResume);
+        if (v.hauteur < hauteurResume - 1 || (v.hauteur > hauteurResume + 1 && v.coupe) || (v.hauteur <= hauteurResume + 1 && Math.abs(v.emprunt - videPris) > 1)) { poserHauteurResume(hauteurResume); }
+      }, 250);
+    }).observe(fil, { childList: true, subtree: true, characterData: true });
+    /* 6 déc. 2026 (revue Fable, fin) : surveiller les bandeaux. Un bandeau apparaît, change de texte (sa hauteur aussi) ou part pendant
+       que l'encadré est ouvert : la zone de texte a changé de hauteur, l'encadré refait son calcul (voir « bandeauVu »). */
+    var bandeaux = new MutationObserver(function () { if (resumeOuvert) { poserHauteurResume(); } });
+    bandeaux.observe(message, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true, characterData: true });
+    bandeaux.observe($('maj-ligne'), { attributes: true, attributeFilter: ['hidden'] });
+  }
+  /* tenir (facultatif) : voir « placeResume » */
+  function poserHauteurResume(tenir) {
+    var r = $('resume'), but = 0, depart = hauteurResume, debut = 0, v, tx = $('resume-texte'), videDepart = videPris, videBut = 0;
+    if (imageResume !== null) { cancelAnimationFrame(imageResume); imageResume = null; }
+    /* l'encadré garde sa hauteur actuelle quand il apparaît (sinon il s'ouvrirait en entier pendant une image) ; on mesure ensuite sa hauteur voulue */
+    r.style.height = depart.toFixed(1) + 'px';
+    r.hidden = false;
+    if (resumeOuvert) {
+      v = placeResume(tenir); but = v.hauteur; videBut = v.emprunt;
+      if (v.texte !== texteResumeMax) { texteResumeMax = v.texte; tx.style.maxHeight = v.texte ? v.texte + 'px' : ''; }
+      $('resume-signe').hidden = !v.texte;
+      majSigneResume();
+    }
+    /* 6 déc. 2026 (défaut C) : la place vide empruntée sous le texte change en même temps que la hauteur, à la même allure */
+    function pas(t) {
+      var p, k, haut = defile.getBoundingClientRect().top, lu = defile.scrollTop;
+      debut = debut || t;
+      p = Math.min(1, (t - debut) / 300);
+      k = p < 0.5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p);     /* doux au départ et à l'arrivée */
+      hauteurResume = depart + (but - depart) * k;
+      r.style.height = hauteurResume.toFixed(1) + 'px';
+      poserVidePris(videDepart + (videBut - videDepart) * k);
+      if (suit) { zoneChangee(); } else { defiler(lu + defile.getBoundingClientRect().top - haut); }
+      if (p < 1) { imageResume = requestAnimationFrame(pas); return; }
+      imageResume = null;
+      if (!resumeOuvert) { r.hidden = true; r.style.height = '0px'; hauteurResume = 0; }
+    }
+    if (Math.abs(but - depart) < 1 && Math.abs(videBut - videDepart) < 1) {
+      r.style.height = but + 'px'; hauteurResume = but; poserVidePris(videBut);
+      if (!resumeOuvert) { r.hidden = true; } if (suit) { zoneChangee(); } return;
+    }
+    imageResume = requestAnimationFrame(pas);
+  }
+  /* Le contenu de l'encadré change pendant qu'il est ouvert (réponse arrivée) : sa hauteur suit. */
+  /* tout : toute la conversation gardée (règle « trop long » de texteAResumer) ; sinon, seulement la suite du résumé existant. */
+  function resumer(tout) {
+    var cle = cleResume(), quoi = texteAResumer(tout ? null : resume), moi = ++resumeDemande, fini = false, minuterie;
+    if (!cle) { return; }
+    if (!quoi.texte) { remplirResume(resume && !tout ? 'Rien de nouveau depuis ce résumé.' : 'Rien à résumer pour l’instant.'); return; }
+    resumeEnCours = true;
+    remplirResume('Résumé en cours…');
+    function finir(note) {
+      if (fini || moi !== resumeDemande) { return; }
+      fini = true; clearTimeout(minuterie); resumeEnCours = false;
+      if (resumeOuvert) { remplirResume(note); }
+    }
+    minuterie = setTimeout(function () { finir('Pas de réponse. Réessayez plus tard.'); }, RESUME_ATTENTE);
+    fetch(GROQ, {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + cle, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: MODELE_RESUME, temperature: 0.3, max_tokens: 1500, reasoning_effort: 'low', include_reasoning: false,
+        messages: [{ role: 'system', content: CONSIGNE_RESUME }, { role: 'user', content: quoi.texte }] })
+    }).then(function (r) {
+      return r.text().then(function (corps) {
+        var d = null, t = '';
+        if (fini || moi !== resumeDemande) { return; }
+        try { d = JSON.parse(corps); } catch (x) { /* réponse illisible */ }
+        if (r.ok && d && d.choices && d.choices[0] && d.choices[0].message) { t = String(d.choices[0].message.content || ''); }
+        /* les puces et le gras éventuels deviennent un texte suivi */
+        t = t.replace(/\*\*|__/g, '').replace(/^\s*(?:[-*•]|\d+[.)])\s+/gm, '').replace(/\s*\n+\s*/g, ' ').replace(/^\s+|\s+$/g, '');
+        if (r.ok && t) {
+          resume = { t: t, i: quoi.fin.i, n: quoi.fin.n, h: quoi.fin.h, partiel: quoi.partiel, fait: maintenant() };     /* fait : l'heure du résumé (effacé 48 h après) */
+          garderTexte(true);
+          finir('');
+          return;
+        }
+        detailler('Groq', cle, r.status + ' ' + corps);
+        if (r.status === 401 || r.status === 403) { finir('La clé API du résumé ne fonctionne pas.'); }
+        else if (r.status === 429 || r.status === 413) { finir('Trop de demandes pour l’instant. Réessayez dans quelques minutes.'); }
+        else { finir('Le résumé n’a pas pu être fait. Réessayez plus tard.'); }
+      });
+    })['catch'](function () {
+      finir(navigator.onLine === false ? 'Pas d’Internet. Réessayez plus tard.' : 'Pas de réponse (Internet ?). Réessayez plus tard.');
+    });
+  }
+  $('etat').addEventListener('click', function () {
+    if (!cleResume() || mode === 'accueil' || tropVite('resume')) { return; }     /* sans clé Groq : rien */
+    if (resumeEnCours) { remplirResume('Résumé en cours…'); return; }
+    if (!resume) { resumer(true); return; }     /* pas encore de résumé : on résume tout de suite */
+    /* un résumé existe : retoucher pendant que les deux choix sont là les retire (on change d'avis) ; sinon l'encadré s'affiche
+       (s'il était fermé, sans confirmation) et les deux choix apparaissent à droite */
+    if (!$('resume-choix').hidden) { montrerChoix(false); return; }
+    remplirResume('');
+    montrerChoix(true);
+  });
+  /* un choix : les deux boutons partent, la confirmation s'écrit en tête de l'encadré */
+  function choisir(quoi) {
+    if (tropVite('resume')) { return; }
+    montrerChoix(false);
+    remplirResume('', quoi);
+  }
+  $('resume-suite').addEventListener('click', function () { choisir('suite'); });
+  $('resume-tout').addEventListener('click', function () { choisir('tout'); });
+  $('resume-valider').addEventListener('click', function () {
+    var tout = resumeQuestion === 'tout';
+    if (!resumeQuestion || tropVite('resume')) { return; }
+    poserQuestion('');
+    resumer(tout);
+  });
+  $('resume-annuler').addEventListener('click', function () { if (tropVite('resume')) { return; } remplirResume(''); });     /* le résumé est gardé */
+  $('resume-fermer').addEventListener('click', fermerResume);     /* ferme seulement : le résumé reste gardé */
+
   /* Écran verrouillé, appel, autre application : iOS coupe le micro. On arrête proprement, le message attend le retour. */
   /* Au retour, si l'absence a duré moins de 10 minutes, l'écoute repart seule ; sinon le bouton attend. */
   /* ===== Nouvelle version (5 déc. 2026) =====
@@ -1938,7 +3025,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     if (!document.hidden) { setTimeout(chercherVersion, 1000); }
     if (!document.hidden && mode === 'accueil') { montrerCompteur(); }     /* 5 déc. 2026 (revue Fable) : app restée ouverte sur l'accueil d'un jour à l'autre */
     if (document.hidden) { garderTexte(true); }     /* iOS peut fermer la page sans prévenir : le texte est rangé avant */
-    else { setTimeout(texteTropVieux, 500); }
+    /* 6 déc. 2026 (point 11) : de retour à l'écran, l'onglet relit d'abord ce qu'un autre onglet a pu ranger ou effacer
+       (avant de décider d'une relance automatique, juste en dessous). */
+    else { synchroniser(); setTimeout(nettoyer, 500); }     /* 6 déc. 2026 : puis le ménage des 48 heures */
     if (document.hidden) {
       if (voulu && !cacheDepuis) { cacheDepuis = maintenant(); }
       clearTimeout(relance); relance = null;
@@ -1951,7 +3040,12 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   });
   /* Page fermée ou quittée : rien ne reste, même si Safari la remontre avec « Précédent ». */
   /* 5 déc. 2026 (demande) : quitter la page n'efface plus le texte ; il est rangé tout de suite, et revient à la réouverture. */
+  /* 6 déc. 2026 (point 11) : un vieil onglet fermé par Safari en arrière-plan ne range rien si un autre a écrit depuis (garderTexte refuse). */
   window.addEventListener('pagehide', function () { terminer(''); garderTexte(true); });
+  /* 6 déc. 2026 (point 11) : page remontrée telle quelle par Safari (« Précédent », ou onglet gardé en mémoire) : relire aussi. */
+  window.addEventListener('pageshow', function (e) { if (e.persisted && !document.hidden) { synchroniser(); } });
+  /* Deux fenêtres visibles en même temps (ordinateur) : l'autre a rangé ou effacé, on relit tout de suite. */
+  window.addEventListener('storage', function (e) { if (e.key === RANGEMENT + 'rev' && !document.hidden) { synchroniser(); } });
   window.addEventListener('hashchange', function () {
     terminer('');
     recevoirLien();
@@ -1959,6 +3053,21 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   });
 
   /* ===== Taille et orientation ===== */
+  var tailleTexte = 34;
+  /* 6 déc. 2026 : combien de lettres tient à peu près une ligne de texte (place à droite de la bande de couleur ; une lettre en gras
+     fait environ 0,55 fois la taille du texte). Sert à montrer le brouillon par paquets d'une ligne (voir « stabilisation »). */
+  function lettresParLigne() {
+    return Math.max(10, Math.floor(((fil.clientWidth || 375) - 66) / (tailleTexte * 0.55)));
+  }
+  /* 6 déc. 2026 : la ligne suivante peut-elle s'écrire maintenant sans faire sauter le texte ? Oui si la place vide sous le texte
+     (voir « Suivre le direct sans saut ») a encore la hauteur d'une ligne et de l'écart avant une autre personne (18 points : marge
+     du paragraphe ; l'écart entre deux phrases, 6, est plus petit) ; sinon on attend que
+     le texte ait un peu glissé. Réponse : le nombre de lettres permises (0 : attendre). Pendant une lecture (suit faux), rien ne
+     bouge à l'écran : pas d'attente. */
+  function placeEnLettres() {
+    if (suit && placeVide && placeVide - decalage < Math.round(tailleTexte * 1.24) + 18) { return 0; }
+    return lettresParLigne();
+  }
   function tailleDuTexte() {
     /* On suit la taille de texte déjà choisie dans les réglages de l'iPhone (17 = normale), jamais sous 34. */
     var essai = document.createElement('span'), t = 17;
@@ -1968,11 +3077,18 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       t = parseFloat(getComputedStyle(essai).fontSize) || 17;
       document.body.removeChild(essai);
     }
-    document.documentElement.style.setProperty('--taille', Math.max(34, Math.min(46, t * 2)) + 'px');
+    t = Math.max(34, Math.min(46, t * 2));
+    tailleTexte = t;
+    document.documentElement.style.setProperty('--taille', t + 'px');
+    document.documentElement.style.setProperty('--ligne', Math.round(t * 1.24) + 'px');
+    /* 6 déc. 2026 (consigne 3, voir « Suivre le direct sans saut ») : place vide sous le dernier texte, deux lignes et demie (100 points à la taille normale) */
+    document.documentElement.style.setProperty('--vide', Math.round(2.4 * Math.round(t * 1.24)) + 'px');
+    mesurerPlaceVide();
   }
   function disposer() {
     app.className = app.clientWidth > app.clientHeight ? 'paysage' : '';
-    if (mode !== 'accueil') { suivre(false); }
+    if (mode !== 'accueil') { zoneChangee(); }     /* 6 déc. 2026 : sans saut, le glissement en cours continue */
+    if (resumeOuvert) { poserHauteurResume(); }     /* 6 déc. 2026 : l'encadré du résumé reprend sa hauteur dans la nouvelle largeur */
   }
   window.addEventListener('resize', disposer);
   window.addEventListener('resize', function () { setTimeout(caleDebut, 50); });
@@ -1984,9 +3100,10 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   /* Clé et choix d'un service retiré le 5 décembre 2026 : effacés sans bruit s'ils sont encore rangés dans ce téléphone. */
   ranger('s', ''); ranger('essai', '');
   recevoirLien();
+  revVue = revRangee();     /* 6 déc. 2026 (point 11) : le numéro du rangement lu à l'ouverture */
   if (!(cleService() && microPossible && retrouverTexte())) { montrerAccueil(''); }
   setTimeout(chercherVersion, 2000);
-  setInterval(texteTropVieux, 10 * 60000);
+  setInterval(nettoyer, NETTOYAGE);     /* 6 déc. 2026 (48 h par paragraphe) : chaque minute, aussi pendant une écoute */
 }());
 </script>
 </body>
