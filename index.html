@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- La page ne peut parler qu'à ElevenLabs (transcription) et à Groq (résumé, ajouté le 6 déc. 2026), à personne d'autre. « wss: » est écrit en entier : Safari 12 l'exige. -->
 <!-- À changer à chaque dépôt sur GitHub : un téléphone qui a une autre version propose « Mettre à jour » sur l'accueil. -->
-<meta name="capito-version" content="7 décembre 2026, version 14">
+<meta name="capito-version" content="7 décembre 2026, version 15">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io https://api.groq.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
@@ -465,12 +465,27 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 
   /* ===== Les clés =====
      Elles ne sont jamais dans ce fichier. Elles arrivent par le lien de préparation
-     (…/#e=clé&g=clé), sont rangées dans ce navigateur, puis effacées de l'adresse.
+     (…/#e=clé&g=clé), sont rangées dans ce navigateur, et RESTENT dans l'adresse (version 15, voir « recevoirLien »).
      6 déc. 2026 : « e » = ElevenLabs (transcription), « g » = Groq (résumé). */
   var RANGEMENT = 'capito.', memoire = {};
   function lire(nom) {
-    try { return localStorage.getItem(RANGEMENT + nom) || ''; } catch (e) { return memoire[nom] || ''; }
+    /* 7 déc. 2026 (version 15) : les clés (e, g) restent lues en mémoire quand Safari accepte de les ranger puis rend « rien »
+       (navigation privée, cookies bloqués) */
+    try { return localStorage.getItem(RANGEMENT + nom) || (nom === 'e' || nom === 'g' ? memoire[nom] || '' : ''); } catch (e) { return memoire[nom] || ''; }
   }
+  /* 7 déc. 2026 (version 15, iPhone 6 de la grand-mère : « Il manque le lien de préparation » juste après le lien) :
+     Safari peut refuser de garder quoi que ce soit (navigation privée, « Bloquer tous les cookies ») : soit une erreur,
+     soit un rangement accepté puis rien à la relecture. On l'essaie une fois à l'ouverture. */
+  function rangementPossible() {
+    try {
+      localStorage.setItem(RANGEMENT + 'essai-rangement', '1');
+      var ok = localStorage.getItem(RANGEMENT + 'essai-rangement') === '1';
+      localStorage.removeItem(RANGEMENT + 'essai-rangement');
+      return ok;
+    } catch (e) { return false; }
+  }
+  var rangementOk = rangementPossible();
+  var CLES_PAS_GARDEES = 'Safari ne garde pas les clés. Quittez la navigation privée, ou autorisez les cookies dans Réglages > Safari.';
   function ranger(nom, valeur) {
     memoire[nom] = valeur;
     try {
@@ -499,13 +514,13 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   var microPossible = !!(Contexte && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 
   function recevoirLien() {
-    var morceaux = location.hash.slice(1).split(/&(?:amp;)?/), recu = {}, i, m, vu = false;
+    var morceaux = location.hash.slice(1).split(/&(?:amp;)?/), recu = {}, i, m, vu = false, garde = [];
     for (i = 0; i < morceaux.length; i++) {
       m = /^([esg])=(.+)$/.exec(morceaux[i]);
       /* « s= » : clé d'un service retiré le 5 décembre 2026, venue d'un vieux lien. Pas gardée, seulement effacée de l'adresse. */
       if (m && m[1] === 's') { vu = true; }
       else if (m) {
-        try { recu[m[1]] = decodeURIComponent(m[2]).replace(/\s/g, ''); vu = true; } catch (e) { /* lien abîmé */ }
+        try { recu[m[1]] = decodeURIComponent(m[2]).replace(/\s/g, ''); vu = true; garde.push(morceaux[i]); } catch (e) { /* lien abîmé */ }
       }
     }
     /* Ouvert dans une messagerie (pas de micro) : l'adresse reste entière, pour « Ouvrir dans Safari ». */
@@ -515,7 +530,19 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
        le son pas encore rangé de l'ancienne clé est rangé d'abord sur l'ancien compte. */
     if (recu.e) { if (typeof rangerSon === 'function') { rangerSon(); } ranger('e', recu.e); }
     if (recu.g) { ranger('g', recu.g); }
-    history.replaceState(null, '', location.pathname + location.search);
+    /* 7 déc. 2026 (version 15, validé par l'utilisateur ; iPhone XR : l'icône posée après le lien disait « Il manque le lien de
+       préparation », son rangement n'est pas celui de Safari) : les clés RESTENT TOUJOURS dans l'adresse. Une icône posée depuis
+       cette page les garde, et elles sont relues (et rangées) à chaque ouverture ; même clé : rien ne change (le compte du son
+       n'est remis à zéro que pour une clé vraiment nouvelle, voir « compteDeLaCle »). Seul ce qui n'est pas une clé (« s= ») est retiré.
+       L'adresse ne part nulle part : <meta name="referrer" content="no-referrer">, et un « # » n'est jamais envoyé. */
+    if (garde.length !== morceaux.length) { history.replaceState(null, '', location.pathname + location.search + (garde.length ? '#' + garde.join('&') : '')); }
+    /* Safari n'a pas pu les ranger (navigation privée, cookies bloqués) : l'app marche quand même, l'accueil le dit. */
+    if (!clesRelues(recu)) { rangementOk = false; }
+  }
+  function clesRelues(recu) {
+    try {
+      return (!recu.e || localStorage.getItem(RANGEMENT + 'e') === recu.e) && (!recu.g || localStorage.getItem(RANGEMENT + 'g') === recu.g);
+    } catch (e) { return false; }
   }
 
   /* ===== Suivre le direct sans saut =====
@@ -2504,7 +2531,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     if (!microPossible) { phrase = 'Ouvrez ce lien dans Safari.'; }
     else if (sansCle && navigator.standalone) { phrase = 'Ouvrez l’app dans Safari, pas par cette icône.'; }
     else if (sansCle && surMac) { phrase = 'Il manque une clé.'; }
+    else if (sansCle && !rangementOk) { phrase = CLES_PAS_GARDEES; }     /* 7 déc. 2026 (version 15) */
     else if (sansCle) { phrase = 'Il manque le lien de préparation.'; }
+    else if (!phrase && !rangementOk) { phrase = CLES_PAS_GARDEES; }     /* clé en mémoire (dans l'adresse) : le bouton marche, la phrase prévient */
     accueil.className = 'ecran' + (phrase ? ' refus' : '') + (sansCle || !microPossible ? ' sans-bouton' : '') + (boutonVersion() ? ' neuve' : '');     /* 7 déc. 2026 : le cadre n'est plus qu'un filet */
     /* 5 déc. 2026 (demande) : plus de « Posez le téléphone… » ; la ligne ne sert plus qu'aux messages. */
     $('consigne').textContent = propre(phrase || '');
