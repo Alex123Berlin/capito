@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- La page ne peut parler qu'à ElevenLabs (transcription) et à Groq (résumé, ajouté le 6 déc. 2026), à personne d'autre. « wss: » est écrit en entier : Safari 12 l'exige. -->
 <!-- À changer à chaque dépôt sur GitHub : un téléphone qui a une autre version propose « Mettre à jour » sur l'accueil. -->
-<meta name="capito-version" content="6 décembre 2026, version 10">
+<meta name="capito-version" content="7 décembre 2026, version 11">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io https://api.groq.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
@@ -278,7 +278,10 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
    le résumé défile dans l'encadré, coupé entre deux lignes, et une ligne « ▼ La suite… » le dit. */
 #resume-texte { overflow-y: auto; -webkit-overflow-scrolling: touch; font-size: 19px; line-height: 25px; font-weight: 600; color: var(--encre); }
 #resume-signe { font-size: 15px; line-height: 22px; font-weight: 700; color: var(--vert); }
-#resume-texte:empty, #resume-note:empty { display: none; }
+#resume-texte:empty, #resume-note:empty, #resume-date:empty { display: none; }
+/* 7 déc. 2026 (décision, maquette téléphone 3) : en petit, en bas à droite, la date et l'heure du résumé affiché (« Le 6 déc. à 21 h 14 »).
+   Sa hauteur compte dans celle de l'encadré (placeResume) : les 2 lignes entières de la conversation restent visibles. */
+#resume-date { margin-top: 4px; text-align: right; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--passe); }
 #resume-note { margin-top: 6px; font-size: 17px; line-height: 1.3; font-weight: 600; color: var(--passe); }
 #resume-texte:empty ~ #resume-note { margin-top: 2px; font-size: 19px; color: var(--encre); }
 /* 6 déc. 2026 (point 7, décision du soir, maquette téléphone 3) : un résumé existe, on retouche « Direct »/« Arrêté » : deux boutons
@@ -372,6 +375,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
             </div>
             <p id="resume-texte"></p>
             <p id="resume-signe" hidden></p>
+            <p id="resume-date"></p>
             <p id="resume-note" role="status"></p>
           </div>
         </div></div>
@@ -415,6 +419,12 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
      d'avant n'ont pas changé depuis STABLE (0,7 s). Voir « stabilisation ». */
   var STABLE = 700;
   var PATIENCE = 2500;            /* brouillon qui change sans arrêt : un mot qui attend depuis 2,5 s est montré quand même */
+  /* 7 déc. 2026 (« oui » isolés vus sur l'iPhone) : PROPOSITION, ÉTEINTE (false). La règle des mots « lâchés » (un mot montré reste
+     écrit même si le service le retire de son brouillon) est une décision de l'utilisateur et ne change pas. Avec true, une seule
+     exception : si ce que le service a retiré est UN seul mot court (4 lettres au plus : « oui », « non », « ah », « euh »), il est
+     effacé au lieu d'être gardé. À n'allumer qu'avec l'accord de l'utilisateur, si l'essai avec le vrai service montre que les
+     « oui » viennent de là. */
+  var EFFACER_LACHE_COURT = false;
   /* 6 déc. 2026 (mesure du défilement) : quand beaucoup de mots deviennent prêts en même temps (souvent après la correction d'un mot
      plus haut), ils arrivaient d'un coup (jusqu'à 3 lignes), plus que la place vide gardée sous le texte : le défilement devait sauter.
      Ils sont maintenant montrés par paquets d'une ligne au plus (autant de lettres qu'en tient une ligne, voir lettresParLigne, et
@@ -498,7 +508,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     /* Ouvert dans une messagerie (pas de micro) : l'adresse reste entière, pour « Ouvrir dans Safari ». */
     if (!vu || !microPossible) { return; }
     /* 6 déc. 2026 (consigne 8) : une clé absente du lien (ou vide) n'efface pas celle déjà rangée. */
-    if (recu.e) { ranger('e', recu.e); }
+    /* 7 déc. 2026 (version 11) : une NOUVELLE clé ElevenLabs remet le compte du son envoyé à zéro (voir « compteDeLaCle ») ;
+       le son pas encore rangé de l'ancienne clé est rangé d'abord sur l'ancien compte. */
+    if (recu.e) { if (typeof rangerSon === 'function') { rangerSon(); } ranger('e', recu.e); }
     if (recu.g) { ranger('g', recu.g); }
     history.replaceState(null, '', location.pathname + location.search);
   }
@@ -1599,11 +1611,16 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     while (niveaux.length && t - niveaux[0].t > 30000) { niveaux.shift(); }
   }
   /* Une voix ces 6 dernières secondes ? Comparée au bruit de fond de la pièce (les 10 % les plus calmes des 30 dernières secondes).
-     Son nul ou inconnu (pas de mesure) : on ne juge pas. */
+     Pas encore assez de mesures (début de l'écoute) : on ne juge pas.
+     7 déc. 2026 (« oui » isolés vus sur l'iPhone) : avant, un son parfaitement nul (que des zéros) ou aucun son du micro depuis 6 s
+     comptait aussi comme « on ne juge pas » : le mot inventé passait. Or le niveau est mesuré sur le son même qui part au service ;
+     et quand le micro ne donne plus rien, l'app envoie des zéros (voir « boucherTrou »). Dans ces deux cas le service n'a reçu que
+     du silence parfait : un mot écrit à ce moment ne peut pas venir d'une voix. Il est donc traité comme inventé (« … »). */
   function voixRecente() {
     var t = maintenant(), tous = [], haut = 0, fond, i;
     for (i = 0; i < niveaux.length; i++) { tous.push(niveaux[i].c); if (t - niveaux[i].t <= 6000 && niveaux[i].c > haut) { haut = niveaux[i].c; } }
-    if (tous.length < 20 || haut < 0.0001) { return true; }
+    if (tous.length < 20) { return true; }
+    if (haut < 0.0001) { return false; }
     tous.sort(function (a, b) { return a - b; });
     fond = tous[Math.floor(tous.length / 10)];
     /* 5 déc. 2026 (revue Fable) : lieu bruyant (même les moments calmes sont forts) : une voix ne dépasse pas 5 fois le bruit,
@@ -2006,6 +2023,8 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
        rangés comme une phrase finie, à leur place dans l'ordre. Rend vrai s'il y en avait. */
     function garderLaches(l) {
       if (!l.length) { return false; }
+      /* 7 déc. 2026 : exception proposée, éteinte par défaut (voir EFFACER_LACHE_COURT) ; le mot disparaît au prochain affichage */
+      if (EFFACER_LACHE_COURT && l.length === 1 && lettres(l[0].t).length <= 4) { return false; }
       attente.push({ n: null, complet: true, voix: true, bouts: l.map(function (m) { return { v: m.v, t: ' ' + m.t }; }) });
       return true;
     }
@@ -2148,6 +2167,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       /* Près de 10 secondes de son coincées dans le téléphone : Internet ne passe plus. */
       var reste = lien.envoyer(son);
       if (reste > 400000) { perdu(); return; }
+      compterSon(son.length);     /* 7 déc. 2026 (version 11) : son parti sur la connexion, compté pour le compteur caché */
       dernierEnvoi = maintenant();
       if (!reste) { dernierVide = dernierEnvoi; }
     } catch (e) { perdu(); }
@@ -2167,6 +2187,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   }
   function connecter() {
     var moi = ++numeroLien, laCle = cleService();
+    cleLien = laCle;
     function pourMoi(f) { return function (a, b) { if (moi === numeroLien && mode === 'ecoute') { f(a, b); } }; }
     clearTimeout(reprise); reprise = null;
     pret = false;
@@ -2290,7 +2311,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     else { muetDepuis = 0; }
     /* Compté seulement quand le service écoute, et jamais remis à zéro par une reconnexion :
        une connexion qui tombe et revient sans cesse ne repousse plus l'arrêt. */
-    if (pret) { muet += Math.max(0, ecart); compterEcoute(ecart); }
+    if (pret) { muet += Math.max(0, ecart); }
     if (muet > OUBLI) { terminer('Arrêté après 10 minutes de silence.'); return; }
     if (lien) {
       /* 6 déc. 2026 (revue Fable) : le service muet n'est une coupure que si le son ne part plus non plus.
@@ -2332,52 +2353,79 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     montrerEtat();
     suivre(true);
   }
-  /* ===== Temps d'écoute des 30 derniers jours (5 déc. 2026, demande) =====
-     Compté seulement quand le service écoute (c'est le temps payé), noté jour par jour sur ce téléphone, dans « capito.temps ».
-     Un jour de plus de 30 jours sort du compte. Ni le son ni le texte n'y sont : seulement des secondes. */
-  var tempsNonRange = 0;
-  function jourDe(ms) { var d = new Date(ms); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
-  /* 5 déc. 2026 (revue Fable) : le jour d'il y a « n » jours, compté sur le calendrier. Avant, on reculait de 24 heures à la fois :
-     autour d'un changement d'heure (jour de 23 ou de 25 heures), un jour était sauté ou compté deux fois, pendant une heure par jour. */
-  function minuitIlYA(n) { var d = new Date(maintenant()); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - n).getTime(); }
-  function lireTemps() {
-    var t;
-    try { t = JSON.parse(lire('temps') || '{}'); } catch (e) { t = {}; }
-    return t && typeof t === 'object' ? t : {};
-  }
-  function compterEcoute(ms) {
-    if (!(ms > 0) || ms > 5000) { return; }     /* une veille du téléphone n'est pas de l'écoute */
-    tempsNonRange += ms;
-    if (tempsNonRange >= 10000) { rangerTemps(); }
-  }
-  function rangerTemps() {
-    var t, j, limite, k, m, s = Math.floor(tempsNonRange / 1000);
-    if (!s) { return; }
-    t = lireTemps(); j = jourDe(maintenant());
-    t[j] = (t[j] || 0) + s;
-    /* 5 déc. 2026 (revue Fable) : les millièmes en trop restent pour la fois suivante (avant, chaque rangement en perdait ou en ajoutait jusqu'à 500) */
-    tempsNonRange -= s * 1000;
-    /* la date est relue chiffre par chiffre : pas de « new Date('2026/12/5') », que chaque navigateur lit à sa façon */
-    limite = minuitIlYA(30);
-    for (k in t) {
-      m = /^(\d+)-(\d+)-(\d+)$/.exec(k);
-      if (t.hasOwnProperty(k) && (!m || new Date(+m[1], +m[2] - 1, +m[3]).getTime() < limite)) { delete t[k]; }
+  /* ===== Son envoyé à ElevenLabs (7 déc. 2026, version 11, demande) =====
+     But : comparer avec les crédits du tableau de bord d'ElevenLabs. Documentation (elevenlabs.io/docs/overview/capabilities/speech-to-text) :
+     chaque seconde de son envoyé est facturée, silences compris (« Silence counts toward the billed duration »).
+     On compte donc EXACTEMENT le son parti sur la connexion : les échantillons réellement envoyés (16 000 par seconde), silence et
+     silence de secours (« boucherTrou ») compris ; plus le temps à l'horloge.
+     Rangé dans « capito.compte » : { k: empreinte de la clé (jamais la clé elle-même), d: date du départ, s: secondes }.
+     Total depuis l'arrivée de la clé : une NOUVELLE clé (empreinte différente) repart de zéro, avec la date du jour ; la même clé ne
+     change rien. Pas d'effacement à 48 h (ce ne sont que des nombres) ; « Effacer » n'y touche pas.
+     Rangé toutes les 10 secondes de son et à chaque arrêt ; plusieurs onglets ajoutent chacun ce qu'ils ont envoyé (relu avant d'écrire). */
+  var sonNonRange = 0, empreinteNonRange = '', derniereCle = '', derniereEmpreinte = '', cleLien = '';     /* cleLien : la clé de la connexion en cours */
+  /* empreinte : deux calculs FNV-1a 32 bits (graines différentes), 16 chiffres hexadécimaux. Sert seulement à reconnaître la même clé. */
+  function empreinte(cle) {
+    var a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995, i, c;
+    if (cle === derniereCle) { return derniereEmpreinte; }
+    for (i = 0; i < cle.length; i++) {
+      c = cle.charCodeAt(i);
+      a = Math.imul ? Math.imul(a ^ c, 16777619) >>> 0 : fois(a ^ c, 16777619);
+      b = Math.imul ? Math.imul(b ^ c, 2246822519) >>> 0 : fois(b ^ c, 2246822519);
     }
-    try { ranger('temps', JSON.stringify(t)); } catch (e) { signaler(e); }
+    derniereCle = cle;
+    derniereEmpreinte = ('0000000' + a.toString(16)).slice(-8) + ('0000000' + b.toString(16)).slice(-8);
+    return derniereEmpreinte;
   }
-  function tempsTrenteJours() {
-    var t = lireTemps(), total = Math.floor(tempsNonRange / 1000), i;
-    for (i = 0; i < 30; i++) { total += +t[jourDe(minuitIlYA(i))] || 0; }
-    return total;
+  /* multiplication 32 bits sans Math.imul (sûreté pour un vieux Safari) */
+  function fois(x, y) { x = x >>> 0; return (((x & 0xffff) * y) + ((((x >>> 16) * y) & 0xffff) << 16)) >>> 0; }
+  function lireCompte() {
+    var c;
+    try { c = JSON.parse(lire('compte') || 'null'); } catch (e) { c = null; }
+    return c && typeof c.k === 'string' && c.d > 0 && c.s >= 0 ? c : null;
   }
+  function rangerCompte(c) { try { ranger('compte', JSON.stringify({ k: c.k, d: c.d, s: c.s })); } catch (e) { signaler(e); } }
+  /* Le compte de la clé rangée en ce moment ; une autre clé (nouveau lien, ou « Ajouter ma clé » sur le Mac) : départ à zéro, aujourd'hui. */
+  function compteDeLaCle() {
+    var cle = cleService(), c = lireCompte(), k;
+    if (!cle) { return c; }
+    k = empreinte(cle);
+    if (!c || c.k !== k) { c = { k: k, d: maintenant(), s: 0 }; rangerCompte(c); }
+    return c;
+  }
+  /* appelé pour chaque morceau de son vraiment envoyé : n échantillons, comptés pour la clé de la connexion qui l'a envoyé
+     (un vieil onglet encore connecté avec l'ancienne clé ne compte pas pour la nouvelle) */
+  function compterSon(n) {
+    var k = empreinte(cleLien || cleService());
+    if (empreinteNonRange && empreinteNonRange !== k) { rangerSon(); }
+    empreinteNonRange = k;
+    sonNonRange += n;
+    if (sonNonRange >= 10 * FREQUENCE) { rangerSon(); }
+  }
+  function rangerSon() {
+    var c;
+    if (!sonNonRange) { return; }
+    c = compteDeLaCle();
+    /* son envoyé avec une clé qui n'est plus la clé rangée : il n'est pas mis sur le compte de la nouvelle */
+    if (c && c.k === empreinteNonRange) { c.s = Math.round((c.s + sonNonRange / FREQUENCE) * 1000) / 1000; rangerCompte(c); }
+    sonNonRange = 0;
+  }
+  var MOIS_COMPTEUR = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  function dateCompteur(ms) {
+    var d = new Date(ms), j = d.getDate();
+    return (j === 1 ? '1er' : j) + ' ' + MOIS_COMPTEUR[d.getMonth()] + (d.getFullYear() !== new Date(maintenant()).getFullYear() ? ' ' + d.getFullYear() : '');
+  }
+  function deuxChiffres(n) { return (n < 10 ? '0' : '') + n; }
   function texteDuree(sec) {
-    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
-    return h ? h + ' h ' + (m < 10 ? '0' : '') + m + ' min' : m + ' min';
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = Math.floor(sec % 60);
+    return h ? h + ' h ' + deuxChiffres(m) + ' min ' + deuxChiffres(s) + ' s' : m ? m + ' min ' + deuxChiffres(s) + ' s' : s + ' s';
   }
   function montrerCompteur() {
-    var duree = document.createElement('span');
-    duree.textContent = texteDuree(tempsTrenteJours());
-    $('compteur').textContent = 'Écoute sur les 30 derniers jours : ';
+    var duree = document.createElement('span'), debut = document.createElement('span'), c = compteDeLaCle(), total = c ? c.s : 0;
+    if (c && empreinteNonRange === c.k) { total += sonNonRange / FREQUENCE; }
+    debut.textContent = c ? 'Envoyé à ElevenLabs depuis le ' + dateCompteur(c.d) + ' : ' : 'Envoyé à ElevenLabs : ';     /* espace final : le texte lu d'un bloc reste « … : 2 h 05 min » */
+    duree.textContent = texteDuree(total);
+    $('compteur').textContent = '';
+    $('compteur').appendChild(debut);
     $('compteur').appendChild(duree);
   }
   /* 6 déc. 2026 (demande) : le losange est supprimé. Toucher « Aucun son n’est enregistré sur ce téléphone. » montre le cadre À LA PLACE de la phrase
@@ -2392,8 +2440,14 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   $('aucun-son').addEventListener('click', function () {
     if (!$('compteur').hidden) { cacherCompteur(); return; }
     var phrase = $('aucun-son'), cadre = $('compteur');
+    var large = Math.min(340, (window.innerWidth || 375) - 16), taille = 16;
     montrerCompteur();
+    /* 7 déc. 2026 (version 11) : « Envoyé à ElevenLabs depuis le 30 sept. 2026 : » est plus long que l'ancienne phrase : le cadre
+       s'élargit (340 points au plus, jamais plus que l'écran moins 16) et, s'il le faut encore, le texte rapetisse (12 px au moins) :
+       toujours 2 lignes. */
+    cadre.style.width = large + 'px'; cadre.style.marginLeft = -Math.round(large / 2) + 'px'; cadre.style.fontSize = '';
     cadre.hidden = false;
+    while (taille > 12 && cadre.firstChild.scrollWidth > cadre.firstChild.clientWidth) { taille--; cadre.style.fontSize = taille + 'px'; }
     /* centré sur la phrase, en hauteur comme en largeur (les deux ont le même parent, « .mots ») */
     cadre.style.top = Math.round(phrase.offsetTop + (phrase.offsetHeight - cadre.offsetHeight) / 2) + 'px';
     phrase.className = 'discret cache';
@@ -2526,7 +2580,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     figerProvisoires();
     rendre();
     garderTexte(true);
-    rangerTemps();
+    rangerSon();
     if (!tours.length) { montrerAccueil(phrase); return; }
     /* 5 déc. 2026 : arrêt voulu ou imprévu, la même barre : « Effacer » et « Écouter » (qui reprend sous le même texte). */
     montrerArrete();
@@ -2660,8 +2714,12 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   /* 6 déc. 2026 (vérification, défaut C) : 25 à 30 mots (35 avant) : un résumé de 35 mots ne tenait pas en entier en 375×553. */
   var CONSIGNE_RESUME = 'Tu aides une personne âgée malentendante à suivre une conversation. Voici la transcription automatique ' +
     'd’un échange (certains mots peuvent être mal compris). Résume-le en français simple, en 2 ou 3 phrases courtes, de 25 à 30 mots en tout, jamais plus de 30 : ' +
-    'pas de puces, pas de titre, pas de phrase d’introduction. Quand plusieurs personnes parlent, elles sont désignées par leur numéro ' +
-    '(« la personne 2 »). N’invente rien : ni nom, ni fait absent du texte.';
+    'pas de puces, pas de titre, pas de phrase d’introduction. ' +
+    /* 7 déc. 2026 (défaut vu sur l'iPhone avec le vrai Groq : une seule voix, et le résumé parlait d'une « personne 2 ») :
+       l'exemple « la personne 2 » est retiré ; la première ligne du message dit qui parle (voir entetePersonnes). */
+    'La première ligne du message dit qui parle. S’il est écrit qu’une seule personne parle : dis « la personne » ou « une personne », ' +
+    'sans aucun numéro. Sinon, désigne chaque personne par son numéro, en n’utilisant que les numéros de cette ligne. ' +
+    'N’invente rien : ni personne absente, ni nom, ni fait absent du texte.';
   var resume = null, resumeDemande = 0, resumeOuvert = false, resumeEnCours = false;
   /* 6 déc. 2026 (décision du soir) : confirmation posée en tête de l'encadré : '' (aucune), 'suite' ou 'tout' */
   var resumeQuestion = '';
@@ -2673,7 +2731,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   function tousLesTours() { return anciens.concat(tours); }
   /* Le texte à résumer, à partir du point de départ : { texte, fin: nouveau point de départ, partiel } ; texte vide : rien de nouveau. */
   function texteAResumer(depart) {
-    var tout = tousLesTours(), lignes = [], i, t, x, debut = 0, sauf = 0, dernier = -1, partiel = false, texte = '';
+    var tout = tousLesTours(), lignes = [], i, t, x, n, debut = 0, sauf = 0, dernier = -1, partiel = false, texte = '', personnes = [];
     /* 6 déc. 2026 (point 11) : le tour n'est plus à la même place (texte relu, rangé par un autre onglet) : on le cherche par son heure */
     if (depart && !(tout[depart.i] && tout[depart.i].h === depart.h)) {
       for (i = tout.length - 1; i >= 0; i--) { if (tout[i].h === depart.h) { depart = { i: i, n: depart.n, h: depart.h }; break; } }
@@ -2684,7 +2742,8 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       if (t.coupure) { continue; }
       x = propre(i === debut ? t.t.slice(sauf) : t.t);
       if (!/[0-9A-Za-zÀ-ÿŒœ]/.test(x)) { continue; }     /* « … » d'un silence, ponctuation seule */
-      lignes.push({ x: (plusieurs && numeroDe(t.v) ? 'Personne ' + numeroDe(t.v) + ' : ' : '') + x, quand: t.f || t.h || 0 });
+      n = plusieurs ? numeroDe(t.v) : 0;
+      lignes.push({ x: (n ? 'Personne ' + n + ' : ' : '') + x, n: n, quand: t.f || t.h || 0 });
       dernier = i;
     }
     /* trop long : seulement la taille compte (RESUME_MAX signes, pour rester dans la limite gratuite de Groq) ; on garde la fin.
@@ -2693,8 +2752,11 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     for (i = lignes.length - 1; i >= 0; i--) {
       if (texte.length + lignes[i].x.length > RESUME_MAX) { partiel = true; if (!texte) { texte = lignes[i].x.slice(-RESUME_MAX); } break; }
       texte = lignes[i].x + (texte ? '\n' + texte : '');
+      if (lignes[i].n && personnes.indexOf(lignes[i].n) < 0) { personnes.push(lignes[i].n); }
     }
-    return { texte: texte, partiel: partiel,
+    personnes.sort(function (a, b) { return a - b; });
+    /* personnes : les numéros présents dans le texte envoyé (vide : une seule voix dans la conversation, pas de numéro) */
+    return { texte: texte, partiel: partiel, personnes: personnes,
       fin: dernier < 0 ? depart : { i: dernier, n: tout[dernier].t.length, h: tout[dernier].h } };
   }
   /* L'encadré : contenu, puis hauteur (en douceur). note : petite phrase sous le résumé ; question : '', 'suite' ou 'tout' (confirmation en tête).
@@ -2716,6 +2778,17 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     $('resume-question').hidden = !quoi;
     $('resume-question-texte').textContent = quoi === 'tout' ? 'Nous allons effacer le texte ci-dessous pour tout résumer.' :
       quoi ? 'Nous allons effacer le texte ci-dessous pour résumer la suite.' : '';
+    /* 7 déc. 2026 : la date du résumé affiché ; pas pendant « Résumé en cours… » (résumé caché) ni pendant la confirmation.
+       Un ancien résumé sans heure (« fait », ajouté le 6 déc.) : la règle des 48 h lui donne déjà, à l'ouverture, l'heure du dernier
+       mot rangé avec lui (« quand ») : c'est elle qui s'affiche (la même que celle qui compte pour l'effacer). */
+    $('resume-date').textContent = !quoi && $('resume-texte').textContent && resume && resume.fait ? dateResume(resume.fait) : '';
+  }
+  /* « Le 6 déc. à 21 h 14 » ; « Le 1er janv. 2027 à 9 h 05 » si ce n'est pas l'année en cours */
+  var MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  function dateResume(quand) {
+    var d = new Date(quand), j = d.getDate(), m = d.getMinutes();
+    return 'Le ' + (j === 1 ? '1er' : j) + ' ' + MOIS_COURTS[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : '') +
+      ' à ' + d.getHours() + ' h ' + (m < 10 ? '0' : '') + m;
   }
   /* 6 déc. 2026 (décision du soir) : les deux choix « Résumer la suite » / « Tout résumer », à droite de « Direct »/« Arrêté ».
      Ils partent dès qu'on touche l'un des deux, ou « Fermer », ou en retouchant « Direct »/« Arrêté » (on change d'avis), ou tout seuls
@@ -2903,9 +2976,44 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     imageResume = requestAnimationFrame(pas);
   }
   /* Le contenu de l'encadré change pendant qu'il est ouvert (réponse arrivée) : sa hauteur suit. */
+  /* ===== Les personnes citées par le résumé (7 déc. 2026) =====
+     Défaut vu sur l'iPhone avec le vrai Groq : une seule voix à l'écran, et le résumé parlait d'une « personne 2 ».
+     1. Groq reçoit, en première ligne, la liste exacte des personnes présentes (entetePersonnes).
+     2. Après la réponse, on cherche « personne 2 », « Personnes 2 et 3 »… (PERSONNES). Un numéro absent du texte : on redemande
+        UNE fois, avec un rappel. Encore faux (ou deuxième demande sans réponse) : on retire les numéros fautifs (retirerPersonnes). */
+  function listeNumeros(l) { return l.length < 2 ? String(l[0]) : l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1]; }     /* [1, 2, 3] → « 1, 2 et 3 » */
+  function entetePersonnes(p) {
+    if (!p.length) { return 'Une seule personne parle dans ce texte : ne donne aucun numéro de personne.'; }
+    if (p.length === 1) { return 'Personne présente dans ce texte : la personne ' + p[0] + ' seulement.'; }
+    return 'Personnes présentes dans ce texte : ' + listeNumeros(p) + ', et aucune autre.';
+  }
+  /* « la personne 2 », « Personnes 2 et 3 », « des personnes 1, 2 ou 4 », « personne n° 2 » : avant, article (facultatif), mot, numéros */
+  var PERSONNES = /(^|[^0-9A-Za-zÀ-ÿŒœ])((?:[Ll]a|[Ll]es|[Uu]ne|[Dd]es|[Aa]ux|[Cc]ette|[Cc]es)\s+)?([Pp]ersonnes?)\s*(?:n°\s*)?(\d+(?:\s*(?:,|et|ou|&)\s*\d+)*)/g;
+  function numerosDe(groupe) { return (groupe.match(/\d+/g) || []).map(Number); }
+  /* les numéros cités par le résumé et absents du texte envoyé (sans doublon) */
+  function personnesInventees(t, permis) {
+    var faux = [], m;
+    PERSONNES.lastIndex = 0;
+    while ((m = PERSONNES.exec(t))) {
+      numerosDe(m[4]).forEach(function (n) { if (permis.indexOf(n) < 0 && faux.indexOf(n) < 0) { faux.push(n); } });
+    }
+    return faux.sort(function (a, b) { return a - b; });
+  }
+  /* Règle : un groupe qui contient un numéro absent perd TOUS ses numéros (garder une partie casserait l'accord : « les personnes 1 »).
+     Avec un article, on garde l'article et le mot : « la personne 2 dit » → « la personne dit », « les personnes 2 et 3 » → « les personnes ».
+     Sans article, « Personne » seul voudrait dire « nobody » : on écrit « Une personne » / « Des personnes » (majuscule gardée). */
+  function retirerPersonnes(t, permis) {
+    return t.replace(PERSONNES, function (tout, avant, article, mot, groupe) {
+      var bon = numerosDe(groupe).every(function (n) { return permis.indexOf(n) >= 0; }), pluriel = /s$/.test(mot), debut;
+      if (bon) { return tout; }
+      if (article) { return avant + article + mot; }
+      debut = pluriel ? 'des personnes' : 'une personne';
+      return avant + (/^P/.test(mot) ? debut.charAt(0).toUpperCase() + debut.slice(1) : debut);
+    });
+  }
   /* tout : toute la conversation gardée (règle « trop long » de texteAResumer) ; sinon, seulement la suite du résumé existant. */
   function resumer(tout) {
-    var cle = cleResume(), quoi = texteAResumer(tout ? null : resume), moi = ++resumeDemande, fini = false, minuterie;
+    var cle = cleResume(), quoi = texteAResumer(tout ? null : resume), moi = ++resumeDemande, fini = false, minuterie, messages;
     if (!cle) { return; }
     if (!quoi.texte) { remplirResume(resume && !tout ? 'Rien de nouveau depuis ce résumé.' : 'Rien à résumer pour l’instant.'); return; }
     resumeEnCours = true;
@@ -2915,34 +3023,53 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       fini = true; clearTimeout(minuterie); resumeEnCours = false;
       if (resumeOuvert) { remplirResume(note); }
     }
+    /* la minuterie (40 s) couvre aussi la deuxième demande éventuelle */
     minuterie = setTimeout(function () { finir('Pas de réponse. Réessayez plus tard.'); }, RESUME_ATTENTE);
-    fetch(GROQ, {
-      method: 'POST',
-      headers: { 'Authorization': 'Bearer ' + cle, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: MODELE_RESUME, temperature: 0.3, max_tokens: 1500, reasoning_effort: 'low', include_reasoning: false,
-        messages: [{ role: 'system', content: CONSIGNE_RESUME }, { role: 'user', content: quoi.texte }] })
-    }).then(function (r) {
-      return r.text().then(function (corps) {
-        var d = null, t = '';
+    function garder(t) {
+      resume = { t: t, i: quoi.fin.i, n: quoi.fin.n, h: quoi.fin.h, partiel: quoi.partiel, fait: maintenant() };     /* fait : l'heure du résumé (effacé 48 h après) */
+      garderTexte(true);
+      finir('');
+    }
+    /* premier : '' à la première demande ; à la deuxième, le premier résumé (fautif), gardé sans ses numéros si elle échoue */
+    function demander(premier) {
+      fetch(GROQ, {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + cle, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: MODELE_RESUME, temperature: 0.3, max_tokens: 1500, reasoning_effort: 'low', include_reasoning: false, messages: messages })
+      }).then(function (r) {
+        return r.text().then(function (corps) {
+          var d = null, t = '', faux;
+          if (fini || moi !== resumeDemande) { return; }
+          try { d = JSON.parse(corps); } catch (x) { /* réponse illisible */ }
+          if (r.ok && d && d.choices && d.choices[0] && d.choices[0].message) { t = String(d.choices[0].message.content || ''); }
+          /* les puces et le gras éventuels deviennent un texte suivi */
+          t = t.replace(/\*\*|__/g, '').replace(/^\s*(?:[-*•]|\d+[.)])\s+/gm, '').replace(/\s*\n+\s*/g, ' ').replace(/^\s+|\s+$/g, '');
+          if (r.ok && t) {
+            faux = personnesInventees(t, quoi.personnes);
+            if (!faux.length) { garder(t); return; }
+            if (premier) { garder(retirerPersonnes(t, quoi.personnes)); return; }     /* encore faux : numéros retirés */
+            /* 7 déc. 2026 : une personne absente est citée : on redemande une fois, avec un rappel */
+            messages = messages.concat([{ role: 'assistant', content: t }, { role: 'user', content: 'Erreur : ton résumé cite ' +
+              (faux.length > 1 ? 'les personnes ' : 'la personne ') + listeNumeros(faux) + ', absente' + (faux.length > 1 ? 's' : '') +
+              ' du texte. ' + entetePersonnes(quoi.personnes) + ' Refais le résumé avec les mêmes règles, sans inventer de personne.' }]);
+            demander(t);
+            return;
+          }
+          detailler('Groq', cle, r.status + ' ' + corps);
+          if (premier) { garder(retirerPersonnes(premier, quoi.personnes)); return; }     /* la deuxième demande a échoué : le premier, corrigé */
+          if (r.status === 401 || r.status === 403) { finir('La clé API du résumé ne fonctionne pas.'); }
+          else if (r.status === 429 || r.status === 413) { finir('Trop de demandes pour l’instant. Réessayez dans quelques minutes.'); }
+          else { finir('Le résumé n’a pas pu être fait. Réessayez plus tard.'); }
+        });
+      })['catch'](function () {
         if (fini || moi !== resumeDemande) { return; }
-        try { d = JSON.parse(corps); } catch (x) { /* réponse illisible */ }
-        if (r.ok && d && d.choices && d.choices[0] && d.choices[0].message) { t = String(d.choices[0].message.content || ''); }
-        /* les puces et le gras éventuels deviennent un texte suivi */
-        t = t.replace(/\*\*|__/g, '').replace(/^\s*(?:[-*•]|\d+[.)])\s+/gm, '').replace(/\s*\n+\s*/g, ' ').replace(/^\s+|\s+$/g, '');
-        if (r.ok && t) {
-          resume = { t: t, i: quoi.fin.i, n: quoi.fin.n, h: quoi.fin.h, partiel: quoi.partiel, fait: maintenant() };     /* fait : l'heure du résumé (effacé 48 h après) */
-          garderTexte(true);
-          finir('');
-          return;
-        }
-        detailler('Groq', cle, r.status + ' ' + corps);
-        if (r.status === 401 || r.status === 403) { finir('La clé API du résumé ne fonctionne pas.'); }
-        else if (r.status === 429 || r.status === 413) { finir('Trop de demandes pour l’instant. Réessayez dans quelques minutes.'); }
-        else { finir('Le résumé n’a pas pu être fait. Réessayez plus tard.'); }
+        if (premier) { garder(retirerPersonnes(premier, quoi.personnes)); return; }
+        finir(navigator.onLine === false ? 'Pas d’Internet. Réessayez plus tard.' : 'Pas de réponse (Internet ?). Réessayez plus tard.');
       });
-    })['catch'](function () {
-      finir(navigator.onLine === false ? 'Pas d’Internet. Réessayez plus tard.' : 'Pas de réponse (Internet ?). Réessayez plus tard.');
-    });
+    }
+    /* 7 déc. 2026 : la première ligne dit qui parle (« Personnes présentes dans ce texte : 1 et 3, et aucune autre. ») */
+    messages = [{ role: 'system', content: CONSIGNE_RESUME }, { role: 'user', content: entetePersonnes(quoi.personnes) + '\n\n' + quoi.texte }];
+    demander('');
   }
   $('etat').addEventListener('click', function () {
     if (!cleResume() || mode === 'accueil' || tropVite('resume')) { return; }     /* sans clé Groq : rien */
@@ -3099,7 +3226,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   disposer();
   /* Clé et choix d'un service retiré le 5 décembre 2026 : effacés sans bruit s'ils sont encore rangés dans ce téléphone. */
   ranger('s', ''); ranger('essai', '');
+  ranger('temps', '');     /* 7 déc. 2026 (version 11) : l'ancien compteur (temps d'écoute des 30 derniers jours) est remplacé par « capito.compte » */
   recevoirLien();
+  compteDeLaCle();     /* 7 déc. 2026 : le compte de la clé rangée (nouvelle clé : départ à zéro aujourd'hui) */
   revVue = revRangee();     /* 6 déc. 2026 (point 11) : le numéro du rangement lu à l'ouverture */
   if (!(cleService() && microPossible && retrouverTexte())) { montrerAccueil(''); }
   setTimeout(chercherVersion, 2000);
