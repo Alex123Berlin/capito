@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- La page ne peut parler qu'à ElevenLabs (transcription) et à Groq (résumé, ajouté le 6 déc. 2026), à personne d'autre. « wss: » est écrit en entier : Safari 12 l'exige. -->
 <!-- À changer à chaque dépôt sur GitHub : un téléphone qui a une autre version propose « Mettre à jour » sur l'accueil. -->
-<meta name="capito-version" content="7 décembre 2026, version 12">
+<meta name="capito-version" content="7 décembre 2026, version 13">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io https://api.groq.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
@@ -94,7 +94,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 #accueil.refus .mots p { margin-top: 0; max-width: 310px; }
 #accueil.refus .discret { display: none; }
 #accueil.refus .compteur { display: none; }
-#compteur span { display: block; white-space: nowrap; }     /* 5 déc. 2026 (revue Fable) : « 2 h 05 min » ne se coupe jamais en deux lignes ; 6 déc. 2026 : la durée a sa propre ligne (plus de « : » seul en début de ligne) */
+#compteur span { display: table; margin: 0 auto; white-space: nowrap; }     /* 7 déc. 2026 (version 13) : une ligne chacune, centrée, aussi large que son texte (mesurée pour la forme en triangle) */
+#compteur span + span { font-weight: 600; }
+#compteur span:first-child { font-weight: 700; }     /* 5 déc. 2026 (revue Fable) : « 2 h 05 min » ne se coupe jamais en deux lignes ; 6 déc. 2026 : la durée a sa propre ligne (plus de « : » seul en début de ligne) */
 /* 5 déc. 2026 (demande) : cadre « Nouvelle version », comme dans À voix haute. */
 #maj { margin: 22px auto 0; max-width: 320px; padding: 14px 16px 16px; border: 2px solid #d9cfbd; border-radius: 16px; background: #fff; text-align: left; }
 #maj h2 { font-size: 20px; margin: 0 0 4px; }
@@ -2422,14 +2424,26 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     return h ? h + ' h ' + deuxChiffres(m) + ' min ' + deuxChiffres(s) + ' s' : m ? m + ' min ' + deuxChiffres(s) + ' s' : s + ' s';
   }
   function montrerCompteur() {
-    var duree = document.createElement('span'), debut = document.createElement('span'), c = compteDeLaCle(), total = c ? c.s : 0;
+    var c = compteDeLaCle(), total = c ? c.s : 0, lignes, i, l;
     if (c && empreinteNonRange === c.k) { total += sonNonRange / FREQUENCE; }
-    /* 7 déc. 2026 (demande) : libellé « Temps d’écoute transcrit » ; ce qui est compté ne change pas : le son envoyé à ElevenLabs */
-    debut.textContent = c ? 'Temps d’écoute transcrit depuis le ' + dateCompteur(c.d) + ' : ' : 'Temps d’écoute transcrit : ';     /* espace final : le texte lu d'un bloc reste « … : 2 h 05 min » */
-    duree.textContent = texteDuree(total);
+    /* 7 déc. 2026 (demande) : libellé « Temps d’écoute transcrit » ; ce qui est compté ne change pas : le son envoyé à ElevenLabs.
+       7 déc. 2026 (version 13, demande) : 3 lignes centrées, de la plus longue à la plus courte (un triangle pointe en bas, sans le dessiner) :
+       « Temps d’écoute transcrit » / « depuis le 7 déc. : » / « 2 h 05 min 12 s ». Les tailles sont réglées dans « formeTriangle ».
+       Espace final de chaque ligne : le texte lu d'un bloc reste « … transcrit depuis le 7 déc. : 2 h 05 min 12 s ». */
+    lignes = c ? ['Temps d’écoute transcrit ', 'depuis le ' + dateCompteur(c.d) + ' : ', texteDuree(total)] : ['Temps d’écoute transcrit : ', texteDuree(total)];
     $('compteur').textContent = '';
-    $('compteur').appendChild(debut);
-    $('compteur').appendChild(duree);
+    for (i = 0; i < lignes.length; i++) { l = document.createElement('span'); l.textContent = lignes[i]; $('compteur').appendChild(l); }
+  }
+  /* 7 déc. 2026 (version 13) : chaque ligne nettement plus courte que celle du dessus (85 % au plus), quelle que soit la date ou la durée.
+     La 1re ligne (18 px, gras) rapetisse seulement si le cadre est trop étroit ; les suivantes (15 et 14 px) rapetissent jusqu'à
+     garder la forme (10 px au moins). Aucune ligne ne se coupe (voir « #compteur span »). */
+  function formeTriangle(cadre) {
+    var l = cadre.getElementsByTagName('span'), tailles = [18, 15, 14], i, dispo = cadre.clientWidth - 24;
+    for (i = 0; i < l.length; i++) { l[i].style.fontSize = tailles[i] + 'px'; }
+    while (tailles[0] > 12 && l[0].offsetWidth > dispo) { tailles[0]--; l[0].style.fontSize = tailles[0] + 'px'; }
+    for (i = 1; i < l.length; i++) {
+      while (tailles[i] > 10 && (l[i].offsetWidth > 0.85 * l[i - 1].offsetWidth || tailles[i] > tailles[i - 1])) { tailles[i]--; l[i].style.fontSize = tailles[i] + 'px'; }
+    }
   }
   /* 6 déc. 2026 (demande) : le losange est supprimé. Toucher « Aucun son n’est enregistré sur ce téléphone. » montre le cadre À LA PLACE de la phrase
      (même endroit, la phrase est cachée, rien ne bouge) ; il se ferme après 5 secondes ou au premier toucher, et la phrase revient. */
@@ -2443,20 +2457,15 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   $('aucun-son').addEventListener('click', function () {
     if (!$('compteur').hidden) { cacherCompteur(); return; }
     var phrase = $('aucun-son'), cadre = $('compteur');
-    /* 7 déc. 2026 (version 11) : « Temps d’écoute transcrit depuis le 30 sept. 2025 : » est plus long que l'ancienne phrase : le cadre
-       s'élargit, centré sur la phrase : 360 points au plus, et jamais à moins de 7 points du bord de l'écran (en paysage, la phrase
-       est à droite : la place va jusqu'au bord droit). Toujours 2 lignes. */
+    /* Le cadre est centré sur la phrase : 300 points au plus (version 13 : 3 lignes courtes), et jamais à moins de 7 points du bord de
+       l'écran (en paysage, la phrase est à droite : la place va jusqu'au bord droit). */
     var b = phrase.getBoundingClientRect(), milieu = b.left + b.width / 2, ecran = window.innerWidth || 375,
-      large = Math.floor(Math.min(360, 2 * Math.min(milieu, ecran - milieu) - 14)), taille = 16;
+      large = Math.floor(Math.min(300, 2 * Math.min(milieu, ecran - milieu) - 14));
     montrerCompteur();
     cadre.style.width = large + 'px'; cadre.style.marginLeft = -Math.round(large / 2) + 'px'; cadre.style.fontSize = '';
     cadre.style.paddingLeft = cadre.style.paddingRight = cadre.style.paddingTop = cadre.style.paddingBottom = '';
     cadre.hidden = false;
-    /* 7 déc. 2026 (libellé « Temps d’écoute transcrit », plus long) : d'abord des marges intérieures plus fines (6 points), puis le
-       texte plus petit (11 px au moins, seulement sur les écrans de 320 de large) : la ligne ne touche jamais le bord du cadre.
-       Le cadre fait 360 points au plus, jamais plus que l'écran moins 14. */
-    if (cadre.firstChild.scrollWidth > cadre.firstChild.clientWidth) { cadre.style.paddingLeft = cadre.style.paddingRight = '6px'; }
-    while (taille > 11 && cadre.firstChild.scrollWidth > cadre.firstChild.clientWidth) { taille--; cadre.style.fontSize = taille + 'px'; }
+    formeTriangle(cadre);
     /* texte plus petit : le cadre resterait moins haut que la phrase, qui dépasserait ; il garde au moins sa hauteur (+ 4) */
     if (cadre.offsetHeight < phrase.offsetHeight + 4) { cadre.style.paddingTop = cadre.style.paddingBottom = (8 + Math.ceil((phrase.offsetHeight + 4 - cadre.offsetHeight) / 2)) + 'px'; }
     /* centré sur la phrase, en hauteur comme en largeur (les deux ont le même parent, « .mots ») */
