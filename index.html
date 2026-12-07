@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- La page ne peut parler qu'à ElevenLabs (transcription) et à Groq (résumé, ajouté le 6 déc. 2026), à personne d'autre. « wss: » est écrit en entier : Safari 12 l'exige. -->
 <!-- À changer à chaque dépôt sur GitHub : un téléphone qui a une autre version propose « Mettre à jour » sur l'accueil. -->
-<meta name="capito-version" content="7 décembre 2026, version 13">
+<meta name="capito-version" content="7 décembre 2026, version 14">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io https://api.groq.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
@@ -87,7 +87,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 /* Le cadre du temps d'écoute (6 déc. 2026, précision) : EXACTEMENT à la place de la phrase, qui est cachée pendant ce temps
    (visibility : elle garde sa place, rien ne bouge). Sa hauteur est posée en JavaScript (voir « montrerCadreTemps »). */
 #aucun-son.cache { visibility: hidden; }
-#accueil .mots p#compteur { position: absolute; left: 50%; width: 300px; max-width: none; margin: 0 0 0 -150px; padding: 8px 12px; border: 2px solid #d9cfbd; border-radius: 14px; background: #fff; font-size: 16px; line-height: 1.3; font-weight: 600; color: var(--vert); text-align: center; z-index: 2; }
+#accueil .mots p#compteur { position: absolute; left: 50%; width: 300px; max-width: none; margin: 0 0 0 -150px; padding: 8px 12px; border: 0; background: var(--papier); font-size: 16px; line-height: 1.3; font-weight: 600; color: var(--vert); text-align: center; z-index: 2; }
 #accueil.refus .ecouter { width: 250px; height: 250px; font-size: 40px; }
 #accueil.refus .ecouter span span + span { font-size: 28px; }
 #accueil.refus .mots { order: -1; margin-bottom: 32px; }
@@ -95,8 +95,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 #accueil.refus .discret { display: none; }
 #accueil.refus .compteur { display: none; }
 #compteur span { display: table; margin: 0 auto; white-space: nowrap; }     /* 7 déc. 2026 (version 13) : une ligne chacune, centrée, aussi large que son texte (mesurée pour la forme en triangle) */
-#compteur span + span { font-weight: 600; }
-#compteur span:first-child { font-weight: 700; }     /* 5 déc. 2026 (revue Fable) : « 2 h 05 min » ne se coupe jamais en deux lignes ; 6 déc. 2026 : la durée a sa propre ligne (plus de « : » seul en début de ligne) */
+#compteur span { font-weight: 700; }
+#compteur span { color: var(--passe); }     /* 7 déc. 2026 (version 14, maquette C) : plus de cadre ; libellé en gris (celui des phrases passées, contraste 5,3 sur le fond), temps en vert gras */
+#compteur span.temps { font-weight: 800; color: var(--vert); }     /* 7 déc. 2026 (version 14) : lignes 1 et 2 même police, taille et graisse ; le temps a son style */     /* 5 déc. 2026 (revue Fable) : « 2 h 05 min » ne se coupe jamais en deux lignes ; 6 déc. 2026 : la durée a sa propre ligne (plus de « : » seul en début de ligne) */
 /* 5 déc. 2026 (demande) : cadre « Nouvelle version », comme dans À voix haute. */
 #maj { margin: 22px auto 0; max-width: 320px; padding: 14px 16px 16px; border: 2px solid #d9cfbd; border-radius: 16px; background: #fff; text-align: left; }
 #maj h2 { font-size: 20px; margin: 0 0 4px; }
@@ -2432,18 +2433,19 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
        Espace final de chaque ligne : le texte lu d'un bloc reste « … transcrit depuis le 7 déc. : 2 h 05 min 12 s ». */
     lignes = c ? ['Temps d’écoute transcrit ', 'depuis le ' + dateCompteur(c.d) + ' : ', texteDuree(total)] : ['Temps d’écoute transcrit : ', texteDuree(total)];
     $('compteur').textContent = '';
-    for (i = 0; i < lignes.length; i++) { l = document.createElement('span'); l.textContent = lignes[i]; $('compteur').appendChild(l); }
+    for (i = 0; i < lignes.length; i++) { l = document.createElement('span'); l.textContent = lignes[i]; if (i === lignes.length - 1) { l.className = 'temps'; } $('compteur').appendChild(l); }
   }
-  /* 7 déc. 2026 (version 13) : chaque ligne nettement plus courte que celle du dessus (85 % au plus), quelle que soit la date ou la durée.
-     La 1re ligne (18 px, gras) rapetisse seulement si le cadre est trop étroit ; les suivantes (15 et 14 px) rapetissent jusqu'à
-     garder la forme (10 px au moins). Aucune ligne ne se coupe (voir « #compteur span »). */
+  /* 7 déc. 2026 (version 14, demande) : les lignes du libellé (« Temps d’écoute transcrit » et « depuis le 7 déc. : ») ont EXACTEMENT
+     le même style (18 px, gras) ; elles rapetissent ensemble, jamais une seule, si l'une ne tient pas dans le cadre (12 px au moins).
+     La ligne 2 peut donc être aussi longue que la 1re (date avec l'année) : accepté. Le temps (dernière ligne, 17 px, maquette C) garde son style
+     et rapetit seul s'il dépasse 85 % de la ligne du dessus (10 px au moins). Aucune ligne ne se coupe (voir « #compteur span »). */
   function formeTriangle(cadre) {
-    var l = cadre.getElementsByTagName('span'), tailles = [18, 15, 14], i, dispo = cadre.clientWidth - 24;
-    for (i = 0; i < l.length; i++) { l[i].style.fontSize = tailles[i] + 'px'; }
-    while (tailles[0] > 12 && l[0].offsetWidth > dispo) { tailles[0]--; l[0].style.fontSize = tailles[0] + 'px'; }
-    for (i = 1; i < l.length; i++) {
-      while (tailles[i] > 10 && (l[i].offsetWidth > 0.85 * l[i - 1].offsetWidth || tailles[i] > tailles[i - 1])) { tailles[i]--; l[i].style.fontSize = tailles[i] + 'px'; }
-    }
+    var l = cadre.getElementsByTagName('span'), n = l.length, libelle = 18, temps = 17, i, dispo = cadre.clientWidth - 24;
+    function poser() { for (i = 0; i < n - 1; i++) { l[i].style.fontSize = libelle + 'px'; } l[n - 1].style.fontSize = temps + 'px'; }
+    function large() { var m = 0; for (i = 0; i < n - 1; i++) { m = Math.max(m, l[i].offsetWidth); } return m; }
+    poser();
+    while (libelle > 12 && large() > dispo) { libelle--; poser(); }
+    while (temps > 10 && (l[n - 1].offsetWidth > 0.85 * l[n - 2].offsetWidth || temps > libelle)) { temps--; poser(); }
   }
   /* 6 déc. 2026 (demande) : le losange est supprimé. Toucher « Aucun son n’est enregistré sur ce téléphone. » montre le cadre À LA PLACE de la phrase
      (même endroit, la phrase est cachée, rien ne bouge) ; il se ferme après 5 secondes ou au premier toucher, et la phrase revient. */
