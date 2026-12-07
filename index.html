@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- La page ne peut parler qu'à ElevenLabs (transcription) et à Groq (résumé, ajouté le 6 déc. 2026), à personne d'autre. « wss: » est écrit en entier : Safari 12 l'exige. -->
 <!-- À changer à chaque dépôt sur GitHub : un téléphone qui a une autre version propose « Mettre à jour » sur l'accueil. -->
-<meta name="capito-version" content="7 décembre 2026, version 11">
+<meta name="capito-version" content="7 décembre 2026, version 12">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io https://api.groq.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
@@ -721,8 +721,10 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       .observe(fil, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
   }
   defile.addEventListener('touchstart', function () { doigt = true; arreterSuivi(); }, { passive: true });
+  /* 7 déc. 2026 : « touches » peut manquer (événement « touchend » simple créé par un script, comme l'essai WebKit) : on ne plante
+     plus, on considère alors qu'aucun doigt ne reste posé. Un vrai Safari donne toujours la liste, vide si le dernier doigt se lève. */
   function lacher(e) {
-    doigt = e.touches.length > 0;
+    doigt = !!(e && e.touches && e.touches.length > 0);
     if (!doigt && !suit && loin && basMax() - defile.scrollTop < 8) { reglerSuivi(true); }
   }
   defile.addEventListener('touchend', lacher, { passive: true });
@@ -2422,7 +2424,8 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   function montrerCompteur() {
     var duree = document.createElement('span'), debut = document.createElement('span'), c = compteDeLaCle(), total = c ? c.s : 0;
     if (c && empreinteNonRange === c.k) { total += sonNonRange / FREQUENCE; }
-    debut.textContent = c ? 'Envoyé à ElevenLabs depuis le ' + dateCompteur(c.d) + ' : ' : 'Envoyé à ElevenLabs : ';     /* espace final : le texte lu d'un bloc reste « … : 2 h 05 min » */
+    /* 7 déc. 2026 (demande) : libellé « Temps d’écoute transcrit » ; ce qui est compté ne change pas : le son envoyé à ElevenLabs */
+    debut.textContent = c ? 'Temps d’écoute transcrit depuis le ' + dateCompteur(c.d) + ' : ' : 'Temps d’écoute transcrit : ';     /* espace final : le texte lu d'un bloc reste « … : 2 h 05 min » */
     duree.textContent = texteDuree(total);
     $('compteur').textContent = '';
     $('compteur').appendChild(debut);
@@ -2440,14 +2443,22 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   $('aucun-son').addEventListener('click', function () {
     if (!$('compteur').hidden) { cacherCompteur(); return; }
     var phrase = $('aucun-son'), cadre = $('compteur');
-    var large = Math.min(340, (window.innerWidth || 375) - 16), taille = 16;
+    /* 7 déc. 2026 (version 11) : « Temps d’écoute transcrit depuis le 30 sept. 2025 : » est plus long que l'ancienne phrase : le cadre
+       s'élargit, centré sur la phrase : 360 points au plus, et jamais à moins de 7 points du bord de l'écran (en paysage, la phrase
+       est à droite : la place va jusqu'au bord droit). Toujours 2 lignes. */
+    var b = phrase.getBoundingClientRect(), milieu = b.left + b.width / 2, ecran = window.innerWidth || 375,
+      large = Math.floor(Math.min(360, 2 * Math.min(milieu, ecran - milieu) - 14)), taille = 16;
     montrerCompteur();
-    /* 7 déc. 2026 (version 11) : « Envoyé à ElevenLabs depuis le 30 sept. 2026 : » est plus long que l'ancienne phrase : le cadre
-       s'élargit (340 points au plus, jamais plus que l'écran moins 16) et, s'il le faut encore, le texte rapetisse (12 px au moins) :
-       toujours 2 lignes. */
     cadre.style.width = large + 'px'; cadre.style.marginLeft = -Math.round(large / 2) + 'px'; cadre.style.fontSize = '';
+    cadre.style.paddingLeft = cadre.style.paddingRight = cadre.style.paddingTop = cadre.style.paddingBottom = '';
     cadre.hidden = false;
-    while (taille > 12 && cadre.firstChild.scrollWidth > cadre.firstChild.clientWidth) { taille--; cadre.style.fontSize = taille + 'px'; }
+    /* 7 déc. 2026 (libellé « Temps d’écoute transcrit », plus long) : d'abord des marges intérieures plus fines (6 points), puis le
+       texte plus petit (11 px au moins, seulement sur les écrans de 320 de large) : la ligne ne touche jamais le bord du cadre.
+       Le cadre fait 360 points au plus, jamais plus que l'écran moins 14. */
+    if (cadre.firstChild.scrollWidth > cadre.firstChild.clientWidth) { cadre.style.paddingLeft = cadre.style.paddingRight = '6px'; }
+    while (taille > 11 && cadre.firstChild.scrollWidth > cadre.firstChild.clientWidth) { taille--; cadre.style.fontSize = taille + 'px'; }
+    /* texte plus petit : le cadre resterait moins haut que la phrase, qui dépasserait ; il garde au moins sa hauteur (+ 4) */
+    if (cadre.offsetHeight < phrase.offsetHeight + 4) { cadre.style.paddingTop = cadre.style.paddingBottom = (8 + Math.ceil((phrase.offsetHeight + 4 - cadre.offsetHeight) / 2)) + 'px'; }
     /* centré sur la phrase, en hauteur comme en largeur (les deux ont le même parent, « .mots ») */
     cadre.style.top = Math.round(phrase.offsetTop + (phrase.offsetHeight - cadre.offsetHeight) / 2) + 'px';
     phrase.className = 'discret cache';
@@ -2483,7 +2494,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     else if (sansCle && navigator.standalone) { phrase = 'Ouvrez l’app dans Safari, pas par cette icône.'; }
     else if (sansCle && surMac) { phrase = 'Il manque une clé.'; }
     else if (sansCle) { phrase = 'Il manque le lien de préparation.'; }
-    accueil.className = 'ecran' + (phrase ? ' refus' : '') + (sansCle || !microPossible ? ' sans-bouton' : '') + (nouvelleVersion ? ' neuve' : '');
+    accueil.className = 'ecran' + (phrase ? ' refus' : '') + (sansCle || !microPossible ? ' sans-bouton' : '') + (boutonVersion() ? ' neuve' : '');     /* 7 déc. 2026 : le cadre n'est plus qu'un filet */
     /* 5 déc. 2026 (demande) : plus de « Posez le téléphone… » ; la ligne ne sert plus qu'aux messages. */
     $('consigne').textContent = propre(phrase || '');
     $('consigne').hidden = !phrase;
@@ -3102,7 +3113,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   /* Au retour, si l'absence a duré moins de 10 minutes, l'écoute repart seule ; sinon le bouton attend. */
   /* ===== Nouvelle version (5 déc. 2026) =====
      Sur l'accueil seulement (jamais pendant une écoute), l'app relit sa propre page sur GitHub et compare le numéro de version.
-     Rien ne se recharge tout seul : le cadre attend un appui sur « Mettre à jour ». */
+     Rien ne se recharge tout seul : le cadre attend un appui sur « Mettre à jour ».
+     7 déc. 2026 (demande) : plus de bouton dans les cas normaux, l'app se recharge toute seule, à un moment sûr (voir « Mise à jour
+     automatique » juste en dessous). Le cadre et la ligne ne servent plus que de filet, après 24 heures sans rechargement possible. */
   var dernierCoupDOeil = 0;
   function chercherVersion() {
     var moi = document.querySelector('meta[name="capito-version"]');
@@ -3114,7 +3127,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     fetch(location.pathname + '?v=' + new Date().getTime(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
       var m = /<meta name="capito-version" content="([^"]+)"/.exec(t);
       nouvelleVersion = !!(m && m[1] !== moi.getAttribute('content'));
+      noterVersionPrete();     /* 7 déc. 2026 : depuis quand une version attend (filet des 24 heures) */
       montrerVersion();
+      majAuto();     /* 7 déc. 2026 : rechargement tout de suite si le moment est sûr */
     })['catch'](function () { /* pas d'Internet : on réessaiera plus tard */ });
   }
   var nouvelleVersion = false;
@@ -3131,25 +3146,116 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   }
   /* 5 déc. 2026 (revue Fable) : pas de ligne non plus pendant l'attente d'une relance automatique (« voulu ») : elle apparaissait une
      seconde puis disparaissait à chaque arrêt imprévu, et un appui dessus rechargeait la page au lieu de laisser l'écoute repartir. */
+  /* 7 déc. 2026 : le cadre et la ligne ne se montrent plus que si la version attend depuis 24 heures (filet, voir plus bas). */
   function montrerVersion() {
-    $('maj').hidden = !nouvelleVersion;
-    accueil.classList[nouvelleVersion ? 'add' : 'remove']('neuve');
-    poserLigneVersion(!!(nouvelleVersion && mode === 'repos' && !voulu));
+    var b = boutonVersion();
+    $('maj').hidden = !b;
+    accueil.classList[b ? 'add' : 'remove']('neuve');
+    poserLigneVersion(!!(b && mode === 'repos' && !voulu));
+  }
+  /* une adresse neuve, pour passer outre la copie gardée par Safari ; le lien de préparation (#…) est gardé */
+  function recharger() {
+    location.replace(location.pathname + '?v=' + new Date().getTime() + location.hash);
   }
   $('maj-ligne-bouton').addEventListener('click', function () {
     if (mode === 'ecoute' || voulu) { return; }
     garderTexte(true);     /* le texte reste : il revient après la mise à jour */
-    location.replace(location.pathname + '?v=' + new Date().getTime() + location.hash);
+    recharger();
   });
-  $('mettre-a-jour').addEventListener('click', function () {
-    /* une adresse neuve, pour passer outre la copie gardée par Safari ; le lien de préparation (#…) est gardé */
-    location.replace(location.pathname + '?v=' + new Date().getTime() + location.hash);
-  });
+  $('mettre-a-jour').addEventListener('click', recharger);
   setInterval(chercherVersion, 10 * 60000);
+
+  /* ===== Mise à jour automatique (7 déc. 2026, demande : « ça serait pas mal que ça se mette à jour tout seul ») =====
+     Une nouvelle version est connue (chercherVersion) : l'app se recharge toute seule, sans bouton, mais seulement à un moment sûr :
+     (a) l'accueil est affiché, sans toucher depuis 5 secondes (un doigt qui allait toucher « Écouter » n'est pas pris de court) ;
+     (b) le retour dans l'app (page de nouveau visible, ou ouverture), écoute arrêtée, tant que rien n'a été touché depuis (10 secondes au plus) ;
+     (c) l'écran du texte, écoute arrêtée, sans aucun toucher depuis 2 minutes.
+     Jamais : pendant une écoute, pendant l'attente d'une relance automatique (« voulu »), pendant « Résumé en cours… », quand une
+     confirmation ou un choix est ouvert (« Oui, tout effacer », « Résumer la suite » / « Tout résumer », « Valider » / « Annuler »),
+     doigt posé, quand la personne relit plus haut, quand un mot est cherché, ni quand le temps d'écoute est montré sur l'accueil.
+     Le texte est rangé juste avant (garderTexte), et revient identique, avec le résumé et sa date ; l'encadré du résumé, s'il était
+     ouvert, se rouvre. Sous iOS 12, le micro peut redemander « Autoriser » au prochain « Écouter » (comme à chaque ouverture).
+     Rangé dans « capito.maj » : de / quand : la version qui s'est rechargée toute seule, et l'heure (anti-boucle : si après ce
+     rechargement la version lue est toujours différente, la copie de GitHub n'est pas encore à jour, et on ne recharge plus seul
+     pendant 1 heure) ; depuis : l'heure où une nouvelle version a été vue pour la première fois (filet : 24 heures après, si l'app
+     n'a pas pu se recharger seule, le cadre et la ligne « Mettre à jour » reviennent) ; resume : l'encadré du résumé était ouvert. */
+  var MAJ_CALME = 120000, MAJ_ACCUEIL = 5000, MAJ_RETOUR = 10000, MAJ_PAUSE = 3600000, MAJ_FILET = 86400000, MAJ_RONDE = 15000;
+  var dernierToucher = 0, retourA = maintenant(), rechargement = false;
+  /* 7 déc. 2026 (revue Fable, grave) : « ranger » avale les erreurs du rangement (plein, ou interdit). Sans « capito.maj » bien rangé,
+     plus d'anti-boucle (10 chargements en 20 s mesurés avec une copie périmée), et sans le texte rangé, le texte serait perdu.
+     Avant de recharger seule, l'app relit donc le rangement lui-même ; s'il n'y est pas exactement : pas de rechargement automatique,
+     et le bouton « Mettre à jour » (le filet) se montre tout de suite. rangementRefuse : déjà constaté, on ne réessaie plus. */
+  var rangementRefuse = false;
+  function rangeTel(nom, valeur) {
+    try { return (localStorage.getItem(RANGEMENT + nom) || '') === valeur; } catch (e) { return false; }
+  }
+  function texteBienRange() {
+    var a;
+    if (!rangeTel('texte', texteARanger())) { return false; }
+    if (anciens.length) { return rangeTel('anciens', JSON.stringify(anciens)); }
+    try { a = localStorage.getItem(RANGEMENT + 'anciens'); } catch (e) { return false; }
+    return !a || a === '[]';
+  }
+  function maVersion() { var m = document.querySelector('meta[name="capito-version"]'); return m ? m.getAttribute('content') : ''; }
+  function lireMaj() { var o; try { o = JSON.parse(lire('maj') || '{}'); } catch (e) { o = {}; } return o && typeof o === 'object' ? o : {}; }
+  function rangerMaj(o) { try { ranger('maj', JSON.stringify(o)); } catch (e) { signaler(e); } }
+  function noterVersionPrete() {
+    var o = lireMaj();
+    if (nouvelleVersion && !o.depuis) { o.depuis = maintenant(); rangerMaj(o); }
+    else if (!nouvelleVersion && o.depuis) { delete o.depuis; rangerMaj(o); }
+  }
+  /* filet : une version attend depuis 24 heures (ou l'horloge a reculé) */
+  function boutonVersion() {
+    var d = lireMaj().depuis, t = maintenant();
+    if (nouvelleVersion && rangementRefuse) { return true; }     /* 7 déc. 2026 (revue Fable) : rangement plein ou interdit */
+    return !!(nouvelleVersion && d && (t - d >= MAJ_FILET || t < d));
+  }
+  /* Vrai si recharger maintenant ne gêne personne (voir plus haut). */
+  function momentSur() {
+    /* 7 déc. 2026 (revue Fable, faible) : le calme se compte depuis le dernier toucher ET depuis l'ouverture ou le retour dans l'app :
+       toujours 5 secondes sans toucher d'abord (avant, à l'ouverture, aucun toucher noté = calme depuis toujours ; un appui sur
+       « Écouter » juste avant le rechargement pouvait être perdu). Un toucher après le retour : ce n'est plus un retour calme. */
+    var t = maintenant(), calme = t - Math.max(dernierToucher, retourA), retour = t - retourA < MAJ_RETOUR && dernierToucher < retourA;
+    if (document.hidden || mode === 'ecoute' || voulu || relance !== null || resumeEnCours || resumeQuestion) { return false; }
+    if ($('effacer').classList.contains('sur') || !$('resume-choix').hidden || doigt || !$('compteur').hidden) { return false; }
+    if (calme < MAJ_ACCUEIL) { return false; }
+    /* 7 déc. 2026 (revue Fable, moyen) : un message est affiché (micro refusé, clé refusée, « Écoute arrêtée. »…) : la personne doit
+       pouvoir le lire, on ne recharge pas tant qu'il est là. Sur l'accueil, une phrase qui ne partira pas (pas de clé, pas Safari :
+       « sans-bouton ») ne bloque pas : la nouvelle version peut justement aider. */
+    if (!message.hidden || (!$('consigne').hidden && !accueil.classList.contains('sans-bouton'))) { return false; }
+    if (mode === 'accueil') { return true; }
+    if (!suit || basMax() - defile.scrollTop > 12 || $('cherche').value) { return false; }     /* relit plus haut, ou cherche un mot */
+    return retour || calme >= MAJ_CALME;
+  }
+  function majAuto() {
+    var o, t = maintenant();
+    if (mode !== 'ecoute') { montrerVersion(); }     /* le filet des 24 heures peut arriver pendant que l'app reste ouverte */
+    if (!nouvelleVersion || rechargement || !/^https?:$/.test(location.protocol) || !momentSur()) { return; }
+    o = lireMaj();
+    if (o.de === maVersion() && t - o.quand < MAJ_PAUSE && t >= o.quand) { return; }     /* anti-boucle : déjà essayé il y a moins d'une heure */
+    if (rangementRefuse) { return; }
+    o.de = maVersion(); o.quand = t; o.resume = !!(resumeOuvert && mode === 'repos');
+    rangerMaj(o);
+    /* le texte reste : il revient après la mise à jour. 7 déc. 2026 (revue Fable) : réécrit pour de bon (gardeDernier vidé), pour que
+       le rangement relu juste après soit exactement le texte affiché (un texte relu tel quel n'était pas réécrit). */
+    if (mode !== 'accueil') { gardeDernier = ''; anciensChanges = true; garderTexte(true); }
+    /* 7 déc. 2026 (revue Fable, grave) : vérifié dans le rangement lui-même (voir « rangementRefuse ») */
+    if (!rangeTel('maj', JSON.stringify(o)) || (mode !== 'accueil' && !texteBienRange())) { rangementRefuse = true; montrerVersion(); return; }
+    rechargement = true;
+    recharger();
+  }
+  function toucher() { dernierToucher = maintenant(); }
+  ['touchstart', 'touchmove', 'mousedown', 'keydown', 'wheel', 'input'].forEach(function (n) {
+    document.addEventListener(n, toucher, n === 'touchstart' || n === 'touchmove' || n === 'wheel' ? { capture: true, passive: true } : true);
+  });
+  setInterval(majAuto, MAJ_RONDE);
 
   document.addEventListener('visibilitychange', function () {
     var absence;
     if (!document.hidden) { setTimeout(chercherVersion, 1000); }
+    /* 7 déc. 2026 (mise à jour automatique, moment b) : le retour dans l'app. Après la décision de relance juste en dessous :
+       une relance prévue (« voulu ») empêche le rechargement. */
+    if (!document.hidden) { retourA = maintenant(); setTimeout(majAuto, 1500); }
     if (!document.hidden && mode === 'accueil') { montrerCompteur(); }     /* 5 déc. 2026 (revue Fable) : app restée ouverte sur l'accueil d'un jour à l'autre */
     if (document.hidden) { garderTexte(true); }     /* iOS peut fermer la page sans prévenir : le texte est rangé avant */
     /* 6 déc. 2026 (point 11) : de retour à l'écran, l'onglet relit d'abord ce qu'un autre onglet a pu ranger ou effacer
@@ -3231,6 +3337,8 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   compteDeLaCle();     /* 7 déc. 2026 : le compte de la clé rangée (nouvelle clé : départ à zéro aujourd'hui) */
   revVue = revRangee();     /* 6 déc. 2026 (point 11) : le numéro du rangement lu à l'ouverture */
   if (!(cleService() && microPossible && retrouverTexte())) { montrerAccueil(''); }
+  /* 7 déc. 2026 (mise à jour automatique) : l'encadré du résumé était ouvert avant le rechargement : il se rouvre, avec sa date. */
+  (function () { var o = lireMaj(); if (o.resume) { delete o.resume; rangerMaj(o); if (mode === 'repos') { resumeRelu(true); } } }());
   setTimeout(chercherVersion, 2000);
   setInterval(nettoyer, NETTOYAGE);     /* 6 déc. 2026 (48 h par paragraphe) : chaque minute, aussi pendant une écoute */
 }());
