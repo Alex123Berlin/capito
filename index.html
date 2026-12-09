@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- La page ne peut parler qu'à ElevenLabs (transcription) et à Groq (résumé, ajouté le 6 déc. 2026), à personne d'autre. « wss: » est écrit en entier : Safari 12 l'exige. -->
 <!-- À changer à chaque dépôt sur GitHub : un téléphone qui a une autre version propose « Mettre à jour » sur l'accueil. -->
-<meta name="capito-version" content="9 décembre 2026, version 16">
+<meta name="capito-version" content="9 décembre 2026, version 17">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io https://api.groq.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
@@ -62,7 +62,10 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
 @supports (bottom: env(safe-area-inset-bottom)) { .ecran { bottom: env(safe-area-inset-bottom); } }
 
 /* Écran 1 : comme la maquette d'origine (maquette.html), un gros bouton rond et deux phrases dessous. */
-#accueil { flex-direction: column; align-items: center; justify-content: center; padding: 20px; text-align: center; }
+#accueil { flex-direction: column; align-items: center; justify-content: flex-start; padding: 20px; text-align: center; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+/* 9 déc. 2026 (revue Fable) : centré par deux cales souples plutôt que « justify-content: center », qui faisait sortir le haut de l'écran
+   (iPhone 6, 375×553 : phrase « Safari ne garde pas les clés » + cadre « Nouvelle version » + rond). Trop haut : les cales tombent à 0 et l'accueil défile. */
+#accueil:before, #accueil:after { content: ''; -webkit-box-flex: 1; -webkit-flex: 1 0 0px; flex: 1 0 0px; }
 #ajouter-cle { margin-top: 28px; padding: 18px 28px; border-radius: 14px; background: var(--vert); color: #fff; font-size: 24px; font-weight: 700; text-decoration: none; }
 #accueil.sans-bouton .ecouter { display: none; }
 .ecouter {
@@ -487,7 +490,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     } catch (e) { return false; }
   }
   var rangementOk = rangementPossible();
-  var CLES_PAS_GARDEES = 'Safari ne garde pas les clés. Quittez la navigation privée, ou autorisez les cookies dans Réglages > Safari.';
+  var CLES_PAS_GARDEES = 'Quittez la navigation privée, ou autorisez les cookies dans Réglages > Safari.';
   function ranger(nom, valeur) {
     memoire[nom] = valeur;
     try {
@@ -2379,6 +2382,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   }
   function alerter(phrase) {
     silence = false;
+    if (phrase && propre(phrase) !== message.textContent) { messageA = maintenant(); }     /* 9 déc. 2026 (relecture Fable) : heure d'apparition du message */
     message.textContent = propre(phrase);
     message.hidden = !phrase;
     /* 6 déc. 2026 (revue Fable, point 10) : jamais deux phrases contradictoires (« Le téléphone écoute. » au-dessus de « Pas de
@@ -2538,6 +2542,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     else if (!phrase && !rangementOk) { phrase = CLES_PAS_GARDEES; }     /* clé en mémoire (dans l'adresse) : le bouton marche, la phrase prévient */
     accueil.className = 'ecran' + (phrase ? ' refus' : '') + (sansCle || !microPossible ? ' sans-bouton' : '') + (boutonVersion() ? ' neuve' : '');     /* 7 déc. 2026 : le cadre n'est plus qu'un filet */
     /* 5 déc. 2026 (demande) : plus de « Posez le téléphone… » ; la ligne ne sert plus qu'aux messages. */
+    if (phrase && propre(phrase) !== $('consigne').textContent) { messageA = maintenant(); }
     $('consigne').textContent = propre(phrase || '');
     $('consigne').hidden = !phrase;
     $('ajouter-cle').hidden = !(sansCle && surMac);
@@ -3207,8 +3212,17 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     poserLigneVersion(!!(b && mode === 'repos' && !voulu));
   }
   /* une adresse neuve, pour passer outre la copie gardée par Safari ; le lien de préparation (#…) est gardé */
+  /* 9 déc. 2026 : l'adresse porte aussi la version quittée (« de= ») : l'anti-boucle marche même quand Safari ne garde rien (voir « essaiRecent »). */
   function recharger() {
-    location.replace(location.pathname + '?v=' + new Date().getTime() + location.hash);
+    location.replace(location.pathname + '?v=' + new Date().getTime() + '&de=' + encodeURIComponent(maVersion()) + location.hash);
+  }
+  /* Vrai si cette page vient d'un rechargement automatique depuis cette même version il y a moins d'une heure : la copie de GitHub
+     n'était pas encore à jour, on ne recharge plus seul pendant 1 heure. */
+  function essaiRecent() {
+    var u = /[?&]v=(\d+)&de=([^&#]*)/.exec(location.search), t = maintenant(), q, de;
+    if (!u) { return false; }
+    q = +u[1]; try { de = decodeURIComponent(u[2]); } catch (e) { return false; }
+    return de === maVersion() && t - q < MAJ_PAUSE && t >= q;
   }
   $('maj-ligne-bouton').addEventListener('click', function () {
     if (mode === 'ecoute' || voulu) { return; }
@@ -3233,12 +3247,12 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
      pendant 1 heure) ; depuis : l'heure où une nouvelle version a été vue pour la première fois (filet : 24 heures après, si l'app
      n'a pas pu se recharger seule, le cadre et la ligne « Mettre à jour » reviennent) ; resume : l'encadré du résumé était ouvert. */
   var MAJ_CALME = 120000, MAJ_ACCUEIL = 5000, MAJ_RETOUR = 10000, MAJ_PAUSE = 3600000, MAJ_FILET = 86400000, MAJ_RONDE = 15000;
-  var dernierToucher = 0, retourA = maintenant(), rechargement = false;
+  var dernierToucher = 0, retourA = maintenant(), rechargement = false, messageA = 0;
   /* 7 déc. 2026 (revue Fable, grave) : « ranger » avale les erreurs du rangement (plein, ou interdit). Sans « capito.maj » bien rangé,
      plus d'anti-boucle (10 chargements en 20 s mesurés avec une copie périmée), et sans le texte rangé, le texte serait perdu.
      Avant de recharger seule, l'app relit donc le rangement lui-même ; s'il n'y est pas exactement : pas de rechargement automatique,
      et le bouton « Mettre à jour » (le filet) se montre tout de suite. rangementRefuse : déjà constaté, on ne réessaie plus. */
-  var rangementRefuse = false;
+  var rangementRefuse = false, ARRETEE = 'Écoute arrêtée.';
   function rangeTel(nom, valeur) {
     try { return (localStorage.getItem(RANGEMENT + nom) || '') === valeur; } catch (e) { return false; }
   }
@@ -3257,12 +3271,10 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     if (nouvelleVersion && !o.depuis) { o.depuis = maintenant(); rangerMaj(o); }
     else if (!nouvelleVersion && o.depuis) { delete o.depuis; rangerMaj(o); }
   }
-  /* filet : une version attend depuis 24 heures (ou l'horloge a reculé) */
-  function boutonVersion() {
-    var d = lireMaj().depuis, t = maintenant();
-    if (nouvelleVersion && rangementRefuse) { return true; }     /* 7 déc. 2026 (revue Fable) : rangement plein ou interdit */
-    return !!(nouvelleVersion && d && (t - d >= MAJ_FILET || t < d));
-  }
+  /* 9 déc. 2026 (demande : « je veux que les mises à jour se fassent toujours toutes seules », jamais de bouton à toucher) :
+     le cadre « Nouvelle version » et la ligne « Mettre à jour » ne se montrent plus jamais, même après 24 heures (ancien filet)
+     ou avec un rangement interdit. La mise à jour se fait seulement toute seule (majAuto). */
+  function boutonVersion() { return false; }
   /* Vrai si recharger maintenant ne gêne personne (voir plus haut). */
   function momentSur() {
     /* 7 déc. 2026 (revue Fable, faible) : le calme se compte depuis le dernier toucher ET depuis l'ouverture ou le retour dans l'app :
@@ -3275,7 +3287,15 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     /* 7 déc. 2026 (revue Fable, moyen) : un message est affiché (micro refusé, clé refusée, « Écoute arrêtée. »…) : la personne doit
        pouvoir le lire, on ne recharge pas tant qu'il est là. Sur l'accueil, une phrase qui ne partira pas (pas de clé, pas Safari :
        « sans-bouton ») ne bloque pas : la nouvelle version peut justement aider. */
-    if (!message.hidden || (!$('consigne').hidden && !accueil.classList.contains('sans-bouton'))) { return false; }
+    /* 9 déc. 2026 (demande) : « Écoute arrêtée. » (affiché à chaque écran éteint pendant l'écoute, version 16) ne bloque plus : le texte
+       est rangé et relu avant le rechargement, et revient identique. « Safari ne garde pas les clés » non plus : il ne partira pas tout seul. */
+    /* 9 déc. 2026 (demande : « pourquoi ne pas déclencher la mise à jour toute seule ? ») : les autres messages (5 minutes de silence,
+       30 minutes, micro bloqué…) ne retiennent la mise à jour que 2 minutes sans toucher : ensuite, rechargement (texte rangé, revient
+       identique ; sans rangement, seulement sur l'accueil, voir majAuto). */
+    /* 9 déc. 2026 (relecture Fable) : les 2 minutes comptent aussi depuis l'apparition du message (téléphone posé : l'écoute s'arrête
+       seule après 5 minutes de silence, le message doit rester lisible 2 minutes). */
+    if (t - Math.max(dernierToucher, retourA, messageA) < MAJ_CALME && ((!message.hidden && message.textContent !== ARRETEE) ||
+        (!$('consigne').hidden && !accueil.classList.contains('sans-bouton') && $('consigne').textContent !== ARRETEE && $('consigne').textContent !== CLES_PAS_GARDEES))) { return false; }
     if (mode === 'accueil') { return true; }
     if (!suit || basMax() - defile.scrollTop > 12 || $('cherche').value) { return false; }     /* relit plus haut, ou cherche un mot */
     return retour || calme >= MAJ_CALME;
@@ -3286,14 +3306,17 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     if (!nouvelleVersion || rechargement || !/^https?:$/.test(location.protocol) || !momentSur()) { return; }
     o = lireMaj();
     if (o.de === maVersion() && t - o.quand < MAJ_PAUSE && t >= o.quand) { return; }     /* anti-boucle : déjà essayé il y a moins d'une heure */
-    if (rangementRefuse) { return; }
+    if (essaiRecent()) { return; }     /* 9 déc. 2026 : même anti-boucle, lu dans l'adresse (rangement interdit) */
+    /* 9 déc. 2026 (demande : toujours tout seul) : rangement interdit ou plein : on recharge quand même, mais seulement sans texte à l'écran
+       (sur l'accueil), car le texte ne pourrait pas revenir. L'anti-boucle passe alors par l'adresse. */
+    if (rangementRefuse || !rangementOk) { if (mode === 'accueil') { rechargement = true; recharger(); } return; }
     o.de = maVersion(); o.quand = t; o.resume = !!(resumeOuvert && mode === 'repos');
     rangerMaj(o);
     /* le texte reste : il revient après la mise à jour. 7 déc. 2026 (revue Fable) : réécrit pour de bon (gardeDernier vidé), pour que
        le rangement relu juste après soit exactement le texte affiché (un texte relu tel quel n'était pas réécrit). */
     if (mode !== 'accueil') { gardeDernier = ''; anciensChanges = true; garderTexte(true); }
     /* 7 déc. 2026 (revue Fable, grave) : vérifié dans le rangement lui-même (voir « rangementRefuse ») */
-    if (!rangeTel('maj', JSON.stringify(o)) || (mode !== 'accueil' && !texteBienRange())) { rangementRefuse = true; montrerVersion(); return; }
+    if (!rangeTel('maj', JSON.stringify(o)) || (mode !== 'accueil' && !texteBienRange())) { rangementRefuse = true; return; }     /* 9 déc. 2026 : plus de bouton ; la prochaine ronde passe par le cas « rangement interdit » */
     rechargement = true;
     recharger();
   }
@@ -3307,7 +3330,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     if (!document.hidden) { setTimeout(chercherVersion, 1000); }
     /* 7 déc. 2026 (mise à jour automatique, moment b) : le retour dans l'app. Après la décision de relance juste en dessous :
        une relance prévue (« voulu ») empêche le rechargement. */
-    if (!document.hidden) { retourA = maintenant(); setTimeout(majAuto, 1500); }
+    if (!document.hidden) { retourA = maintenant(); setTimeout(majAuto, 1500); setTimeout(majAuto, MAJ_ACCUEIL + 500); }     /* 9 déc. 2026 : 2e passage, dans la fenêtre du retour calme */
     if (!document.hidden && mode === 'accueil') { montrerCompteur(); }     /* 5 déc. 2026 (revue Fable) : app restée ouverte sur l'accueil d'un jour à l'autre */
     if (document.hidden) { garderTexte(true); }     /* iOS peut fermer la page sans prévenir : le texte est rangé avant */
     /* 6 déc. 2026 (point 11) : de retour à l'écran, l'onglet relit d'abord ce qu'un autre onglet a pu ranger ou effacer
