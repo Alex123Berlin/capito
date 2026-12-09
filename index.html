@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- La page ne peut parler qu'à ElevenLabs (transcription) et à Groq (résumé, ajouté le 6 déc. 2026), à personne d'autre. « wss: » est écrit en entier : Safari 12 l'exige. -->
 <!-- À changer à chaque dépôt sur GitHub : un téléphone qui a une autre version propose « Mettre à jour » sur l'accueil. -->
-<meta name="capito-version" content="7 décembre 2026, version 15">
+<meta name="capito-version" content="9 décembre 2026, version 16">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io https://api.groq.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
@@ -416,7 +416,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   var MORCEAU = 3200;             /* envoyé par morceaux de 0,2 seconde */
   var ATTENTE_MAX = 25;           /* son gardé pendant une connexion : 25 morceaux = 5 secondes */
   var SILENCE = 20000;            /* sans aucun mot depuis 20 s : conseiller de rapprocher le téléphone */
-  var OUBLI = 600000;             /* sans aucun mot depuis 10 min : arrêter, car le service fait payer le silence */
+  var OUBLI = 300000;             /* sans aucun mot depuis 5 min : arrêter, car le service fait payer le silence (9 déc. 2026, demande : 5 au lieu de 10) */
+  var DUREE_MAX = 1800000;        /* 9 déc. 2026 (demande) : 30 minutes d'écoute au plus, même si l'on parle (téléphone oublié dans un étui qui n'éteint pas l'écran) */
+  var debutEcoute = 0;            /* heure du dernier appui sur « Écouter » ; une relance automatique (connexion) ne la remet pas à zéro */
   var DELAIS = [500, 1000, 2000, 4000, 8000];   /* attente avant chaque nouvel essai de connexion */
   /* 6 déc. 2026 (demande : « transcrit correctement du 1er coup ») : un mot du brouillon n'est montré que si lui et tous les mots
      d'avant n'ont pas changé depuis STABLE (0,7 s). Voir « stabilisation ». */
@@ -1501,7 +1503,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     for (i = 0; i < definitifs.length; i++) {
       ajouter(tours, cle(definitifs[i].v), definitifs[i].t, false, definitifs[i].alinea);
       /* 5 déc. 2026 (revue Fable) : le « … » d'un silence n'est pas un mot entendu : il ne repousse ni « Le téléphone n'entend pas »
-         ni l'arrêt après 10 minutes de silence payé. */
+         ni l'arrêt après 5 minutes de silence payé. */
       if (/\S/.test(definitifs[i].t) && !/^\s*…\s*$/.test(definitifs[i].t)) { mot = true; }
     }
     provisoires = [];
@@ -2248,7 +2250,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     discret = false;
     nouvelleSession(trou);
     pret = true; dejaPret = true; trou = false;
-    /* dernierMot repart (conseil « rapprochez-le ») ; le compte des 10 minutes de silence payé (muet), lui, continue.
+    /* dernierMot repart (conseil « rapprochez-le ») ; le compte des 5 minutes de silence payé (muet), lui, continue.
        6 déc. 2026 : reprise discrète : rien ne change à l'écran (le conseil « rapprochez-le », s'il était là, reste). */
     pretDepuis = maintenant();
     if (!sansBruit) { dernierMot = pretDepuis; }
@@ -2327,11 +2329,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   function veiller() {
     var t = maintenant(), ecart = t - derniereRonde, piste = flux && flux.getAudioTracks()[0];
     derniereRonde = t;
-    /* Le téléphone a dormi (écran éteint, appel) ou son horloge a sauté : après 10 minutes d'absence on ne repart pas seul. */
-    if (ecart > 5000 || ecart < -1000) {
-      if (ecart >= OUBLI) { terminer('Écoute arrêtée.'); } else { interrompre(); }
-      return;
-    }
+    /* Le téléphone a dormi (écran éteint, appel) ou son horloge a sauté : on arrête, sans jamais repartir seul
+       (9 déc. 2026, demande : avant, l'écoute reprenait seule si l'absence durait moins de 10 minutes). */
+    if (ecart > 5000 || ecart < -1000) { terminer('Écoute arrêtée.'); return; }
     /* Le micro ne donne plus rien : l'app repart seule (voir « Réparation automatique »). */
     if (t - dernierSon > 4000) {
       /* 5 déc. 2026 (essai sur iPhone) : relance sans toucher et aucun son reçu : iOS demande un toucher pour rouvrir le micro.
@@ -2339,12 +2339,14 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       if (seule && !sonRecu) { terminer('Touchez « Écouter » pour reprendre.'); return; }
       interrompre(); return;
     }
-    if (piste && piste.muted) { muetDepuis = muetDepuis || t; if (t - muetDepuis > 2000) { interrompre(); return; } }
+    /* 9 déc. 2026 (revue Fable) : micro coupé par le système = appel, Siri ou alarme : arrêt pour de bon (avant : relance seule). */
+    if (piste && piste.muted) { muetDepuis = muetDepuis || t; if (t - muetDepuis > 2000) { terminer('Écoute arrêtée.'); return; } }
     else { muetDepuis = 0; }
     /* Compté seulement quand le service écoute, et jamais remis à zéro par une reconnexion :
        une connexion qui tombe et revient sans cesse ne repousse plus l'arrêt. */
     if (pret) { muet += Math.max(0, ecart); }
-    if (muet > OUBLI) { terminer('Arrêté après 10 minutes de silence.'); return; }
+    if (muet > OUBLI) { terminer('Arrêté après 5 minutes de silence.'); return; }
+    if (debutEcoute && t - debutEcoute > DUREE_MAX) { terminer('Arrêté après 30 minutes d’écoute.'); return; }
     if (lien) {
       /* 6 déc. 2026 (revue Fable) : le service muet n'est une coupure que si le son ne part plus non plus.
          Documentation d'ElevenLabs (« Event reference », partial_transcript) : « Also sent as a keepalive about once per
@@ -2553,9 +2555,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   /* ===== Réparation automatique =====
      voulu : la personne a touché « Écouter » et n'a pas arrêté. Tant que c'est vrai, un arrêt imprévu (micro muet,
      téléphone endormi, erreur) est suivi d'une relance, sans toucher : l'écran « Écoute arrêtée » et son bouton restent
-     visibles pendant l'attente, donc un toucher marche toujours. Arrêter, un refus de clé ou de crédit, 10 minutes de
-     silence : là, on ne repart pas seul. */
-  var voulu = false, seule = false, relance = null, pannes = 0, cacheDepuis = 0, gardeMicro = null;
+     visibles pendant l'attente, donc un toucher marche toujours. Arrêter, un refus de clé ou de crédit, 5 minutes de
+     silence, 30 minutes d'écoute, écran éteint ou autre application (9 déc. 2026) : là, on ne repart pas seul. */
+  var voulu = false, seule = false, relance = null, pannes = 0, gardeMicro = null;
   var fautes = [], remises = 0;
 
   /* auto === true : relance automatique. Un toucher donne un événement, donc autre chose que « true ». */
@@ -2565,7 +2567,9 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     auto = auto === true;
     clearTimeout(relance); relance = null;
     if (!cleService() || !microPossible) { voulu = false; fermerContexte(); montrerAccueil(''); return; }
-    if (auto && document.hidden) { return; }     /* écran éteint entre-temps : le retour à l'écran relancera */
+    /* 9 déc. 2026 : écran éteint entre-temps, ou 30 minutes d'écoute dépassées : arrêt pour de bon, rien ne repartira seul. */
+    if (auto && document.hidden) { terminer('Écoute arrêtée.'); return; }
+    if (auto && debutEcoute && maintenant() - debutEcoute > DUREE_MAX) { terminer('Arrêté après 30 minutes d’écoute.'); return; }
     /* 6 déc. 2026 (point 11) : avant de reprendre, relire le texte rangé (un autre onglet a pu le changer ou l'effacer).
        Effacé ailleurs : une relance automatique n'a plus lieu d'être ; un toucher sur « Écouter » repart sur une page neuve. */
     relu = synchroniser();
@@ -2574,7 +2578,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     /* relance ou « Écouter » après « Arrêter » (ou texte qu'un autre onglet venait de ranger) : le texte reste */
     garder = (auto || reprendreMain || relu === 'relu') && tours.length > 0;
     mode = 'ecoute'; voulu = true; seule = auto;
-    if (!auto) { pannes = remises = muet = 0; fautes = []; }
+    if (!auto) { pannes = remises = muet = 0; fautes = []; debutEcoute = maintenant(); }
     if (!garder) { viderTexte(); }     /* le texte de la fois d'avant disparaît ici */
     lien = null; pret = dejaPret = silence = discret = false; trou = garder ? (auto ? true : 'reprise') : false; echecs = 0; attenteSon = []; sonRecu = false;
     passer(direct, true);
@@ -2638,20 +2642,29 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     alerter(phrase || '');
     suivre(false);
   }
-  /* Arrêt imprévu : tout est coupé (plus rien n'est payé), puis l'app repart seule après une attente qui s'allonge. */
+  /* Arrêt imprévu (connexion, micro qui ne donne plus rien, l'app restant à l'écran) : tout est coupé (plus rien n'est payé),
+     puis l'app repart seule après une attente qui s'allonge. Page cachée : arrêt pour de bon (9 déc. 2026). */
   function interrompre() {
     if (mode !== 'ecoute') { return; }
+    if (document.hidden) { terminer('Écoute arrêtée.'); return; }
     terminer('Écoute arrêtée.', true);
     prevoirRelance();
   }
-  /* attente donnée : retour à l'écran, ce n'est pas une panne de plus. */
   function prevoirRelance(attente) {
     if (!voulu || mode === 'ecoute' || relance !== null || document.hidden) { return; }
     if (attente === undefined) {
       if (pannes >= ATTENTES.length) { voulu = false; fermerContexte(); montrerVersion(); return; }     /* trop de pannes de suite : on laisse le bouton */
       attente = ATTENTES[pannes++];
     }
-    relance = setTimeout(function () { relance = null; demarrer(true); }, attente);
+    var prevue = maintenant() + attente;
+    /* 9 déc. 2026 (revue Fable) : minuterie déclenchée bien en retard (ou horloge reculée) = le téléphone a dormi sans prévenir :
+       arrêt pour de bon, comme la ronde (« veiller »), jamais de reprise seule. */
+    relance = setTimeout(function () {
+      var retard = maintenant() - prevue;
+      relance = null;
+      if (retard > 5000 || retard < -1000) { terminer('Écoute arrêtée.'); return; }
+      demarrer(true);
+    }, attente);
   }
   /* Erreurs du programme que rien n'a rattrapées : 5 en une minute pendant l'écoute, on remet tout à neuf
      (affichage redessiné, micro et connexion relancés). Deux fois au plus par écoute, pour ne pas tourner en rond. */
@@ -3150,7 +3163,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   $('resume-fermer').addEventListener('click', fermerResume);     /* ferme seulement : le résumé reste gardé */
 
   /* Écran verrouillé, appel, autre application : iOS coupe le micro. On arrête proprement, le message attend le retour. */
-  /* Au retour, si l'absence a duré moins de 10 minutes, l'écoute repart seule ; sinon le bouton attend. */
+  /* Au retour, rien ne repart seul : le bouton attend (9 déc. 2026, demande). */
   /* ===== Nouvelle version (5 déc. 2026) =====
      Sur l'accueil seulement (jamais pendant une écoute), l'app relit sa propre page sur GitHub et compare le numéro de version.
      Rien ne se recharge tout seul : le cadre attend un appui sur « Mettre à jour ».
@@ -3291,7 +3304,6 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   setInterval(majAuto, MAJ_RONDE);
 
   document.addEventListener('visibilitychange', function () {
-    var absence;
     if (!document.hidden) { setTimeout(chercherVersion, 1000); }
     /* 7 déc. 2026 (mise à jour automatique, moment b) : le retour dans l'app. Après la décision de relance juste en dessous :
        une relance prévue (« voulu ») empêche le rechargement. */
@@ -3301,15 +3313,11 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     /* 6 déc. 2026 (point 11) : de retour à l'écran, l'onglet relit d'abord ce qu'un autre onglet a pu ranger ou effacer
        (avant de décider d'une relance automatique, juste en dessous). */
     else { synchroniser(); setTimeout(nettoyer, 500); }     /* 6 déc. 2026 : puis le ménage des 48 heures */
+    /* 9 déc. 2026 (demande) : écran verrouillé, appel, autre application : l'écoute s'arrête pour de bon, comme avec « Arrêter ».
+       Au retour, rien ne repart seul (avant : reprise automatique si l'absence durait moins de 10 minutes) ; « Écouter » attend un toucher. */
     if (document.hidden) {
-      if (voulu && !cacheDepuis) { cacheDepuis = maintenant(); }
-      clearTimeout(relance); relance = null;
-      interrompre();
-    } else if (voulu && mode !== 'ecoute') {
-      absence = cacheDepuis ? maintenant() - cacheDepuis : 0;
-      cacheDepuis = 0;
-      if (absence >= OUBLI || absence < 0) { voulu = false; fermerContexte(); montrerVersion(); } else { prevoirRelance(300); }
-    } else { cacheDepuis = 0; }
+      if (voulu || mode === 'ecoute') { terminer('Écoute arrêtée.'); }
+    }
   });
   /* Page fermée ou quittée : rien ne reste, même si Safari la remontre avec « Précédent ». */
   /* 5 déc. 2026 (demande) : quitter la page n'efface plus le texte ; il est rangé tout de suite, et revient à la réouverture. */
