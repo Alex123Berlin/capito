@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- La page ne peut parler qu'à ElevenLabs (transcription) et à Groq (résumé, ajouté le 6 déc. 2026), à personne d'autre. « wss: » est écrit en entier : Safari 12 l'exige. -->
 <!-- À changer à chaque dépôt sur GitHub : un téléphone qui a une autre version propose « Mettre à jour » sur l'accueil. -->
-<meta name="capito-version" content="9 décembre 2026, version 17">
+<meta name="capito-version" content="9 décembre 2026, version 18">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io https://api.groq.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
@@ -2860,7 +2860,7 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
       ' à ' + d.getHours() + ' h ' + (m < 10 ? '0' : '') + m;
   }
   /* 6 déc. 2026 (décision du soir) : les deux choix « Résumer la suite » / « Tout résumer », à droite de « Direct »/« Arrêté ».
-     Ils partent dès qu'on touche l'un des deux, ou « Fermer », ou en retouchant « Direct »/« Arrêté » (on change d'avis), ou tout seuls
+     Ils partent dès qu'on touche l'un des deux, ou « Fermer », ou en retouchant « Direct »/« Arrêté » (9 déc. 2026, version 18 : ce toucher referme aussi l'encadré), ou tout seuls
      au bout de 8 secondes sans choix (comme « Oui, tout effacer ») : rien ne reste à l'écran sans qu'on le sache. À l'arrêt, ils prennent
      la place de la recherche ; le mot cherché y est gardé. Celle-ci revient 0,4 s après (voir « tropVite ») : un double appui sur un
      choix ne tombe pas dans le champ de recherche (le clavier s'ouvrirait). */
@@ -3144,9 +3144,10 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
     if (!cleResume() || mode === 'accueil' || tropVite('resume')) { return; }     /* sans clé Groq : rien */
     if (resumeEnCours) { remplirResume('Résumé en cours…'); return; }
     if (!resume) { resumer(true); return; }     /* pas encore de résumé : on résume tout de suite */
-    /* un résumé existe : retoucher pendant que les deux choix sont là les retire (on change d'avis) ; sinon l'encadré s'affiche
-       (s'il était fermé, sans confirmation) et les deux choix apparaissent à droite */
-    if (!$('resume-choix').hidden) { montrerChoix(false); return; }
+    /* un résumé existe : l'encadré était fermé → il s'affiche (sans confirmation) et les deux choix apparaissent à droite.
+       9 déc. 2026 (demande) : l'encadré est ouvert → retoucher « Direct »/« Arrêté » le referme, avec les choix et la question
+       (comme « Fermer » : le résumé reste gardé). */
+    if (resumeOuvert) { fermerResume(); return; }
     remplirResume('');
     montrerChoix(true);
   });
