@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- La page ne peut parler qu'à ElevenLabs (transcription) et à Groq (résumé, ajouté le 6 déc. 2026), à personne d'autre. « wss: » est écrit en entier : Safari 12 l'exige. -->
 <!-- À changer à chaque dépôt sur GitHub : un téléphone qui a une autre version propose « Mettre à jour » sur l'accueil. -->
-<meta name="capito-version" content="9 décembre 2026, version 18">
+<meta name="capito-version" content="9 décembre 2026, version 19">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io https://api.groq.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
@@ -15,6 +15,86 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="apple-touch-icon.png">
 <title>Capito</title>
+<script>
+/* ===== Le gardien (9 déc. 2026, version 19) =====
+   Un petit programme à part, en JavaScript très simple, placé tout en haut de la page : il tourne même si le programme principal
+   (en bas) ne démarre pas : écriture que Safari 12 ne comprend pas, erreur au démarrage, ou page arrivée à moitié.
+   Le programme principal écrit « window.capitoPret = true » à la fin de son démarrage (les étapes non vitales, comme remontrer le
+   texte gardé, ne peuvent pas l'empêcher : chacune est protégée ; si le texte gardé échoue, l'app démarre sur l'accueil). Le gardien décide dès que toute la page
+   est lue (« DOMContentLoaded » : le programme principal a alors forcément fini de démarrer, ou échoué ; relu par Fable, 9 déc. 2026,
+   avant : 8 secondes d'attente qui ne servaient à rien) : un iPhone lent ou un Internet lent retardent sa décision sans la fausser.
+   Page qui n'arrive plus du tout : il conclut au bout de 60 secondes, et se retire si le programme démarre quand même ensuite.
+   Signal absent : le gros bouton est remplacé par « Mise à jour en cours… » / « Vous n’avez rien à faire. » ; puis, 30 secondes
+   plus tard, puis toutes les 10 minutes, si GitHub répond, la page est rechargée (adresse neuve « ?v=heure&garde=1 », qui passe
+   outre la copie gardée par Safari ; la fin « # », qui contient les clés, est gardée). Quand une version corrigée est déposée, le
+   téléphone se répare tout seul. Sans Internet, pas de rechargement (Safari montrerait sa page d'erreur, sans gardien) : nouvel
+   essai 10 minutes plus tard. Page encore en train d'arriver (très lente) : pas de rechargement, nouvel essai 10 minutes plus tard.
+   Après un rechargement du gardien (« garde=1 » dans l'adresse), le premier essai attend 10 minutes ; dès que l'app a démarré,
+   « garde=1 » est retiré de l'adresse (la fin « # » est gardée). */
+(function () {
+  'use strict';
+  var GARDE_PREMIER = 30000, GARDE_BLOQUE = 60000, GARDE_RONDE = 600000;
+  var gardeDebut = new Date().getTime(), gardeMot = null, gardeBouton = null;
+  function gardePret() { return window.capitoPret === true; }
+  function gardeEcoule() { return new Date().getTime() - gardeDebut; }
+  function gardeLigne(texte, style) {
+    var p = document.createElement('p');
+    p.style.cssText = style;
+    p.appendChild(document.createTextNode(texte));
+    return p;
+  }
+  function gardeMontrer() {
+    var accueil = document.getElementById('accueil'), ecrans = document.querySelectorAll('.ecran'), i;
+    gardeMot = document.createElement('div');
+    gardeMot.id = 'gardien';
+    gardeMot.setAttribute('role', 'status');
+    gardeMot.style.cssText = 'padding:40px 10px;text-align:center;color:#17130f;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;';
+    gardeMot.appendChild(gardeLigne('Mise à jour', 'font-size:34px;font-weight:700;line-height:1.25;margin:0;'));
+    gardeMot.appendChild(gardeLigne('en cours…', 'font-size:34px;font-weight:700;line-height:1.25;margin:0;'));
+    gardeMot.appendChild(gardeLigne('Vous n’avez rien à faire.', 'font-size:22px;font-weight:600;line-height:1.3;color:#6f665a;margin:16px 0 0;'));
+    gardeBouton = accueil ? accueil.querySelector('.ecouter') : null;
+    if (gardeBouton) {
+      for (i = 0; i < ecrans.length; i++) { ecrans[i].hidden = ecrans[i] !== accueil; }
+      gardeBouton.style.display = 'none';
+      gardeBouton.parentNode.insertBefore(gardeMot, gardeBouton);
+    } else if (document.body) {
+      document.body.insertBefore(gardeMot, document.body.firstChild);
+    }
+    setTimeout(gardeRecharger, /[?&]garde=1(&|$)/.test(location.search) ? GARDE_RONDE : GARDE_PREMIER);
+  }
+  function gardeEnlever() {
+    if (gardeMot && gardeMot.parentNode) { gardeMot.parentNode.removeChild(gardeMot); }
+    if (gardeBouton) { gardeBouton.style.display = ''; }
+    gardeMot = null; gardeBouton = null;
+  }
+  function gardeRecharger() {
+    var x = new XMLHttpRequest(), adresse = location.pathname + '?v=' + new Date().getTime() + '&garde=1' + location.hash;
+    function plusTard() { setTimeout(gardeRecharger, GARDE_RONDE); }
+    if (gardePret()) { gardeEnlever(); return; }
+    if (document.readyState === 'loading') { plusTard(); return; }     /* page très lente, encore en train d'arriver : on la laisse finir */
+    x.open('HEAD', location.pathname + '?v=' + new Date().getTime(), true);
+    x.timeout = 30000;
+    x.onload = function () { if (x.status >= 200 && x.status < 400) { location.replace(adresse); } else { plusTard(); } };
+    x.onerror = plusTard;
+    x.ontimeout = plusTard;
+    x.send();
+  }
+  /* l'app a démarré : « garde=1 » est retiré de l'adresse (la fin « # », avec les clés, est gardée) */
+  function gardeAdresse() {
+    var s = location.search, propre = s.replace(/[?&]garde=1(?=&|$)/, '').replace(/^&/, '?');
+    if (propre === s || !window.history || !history.replaceState) { return; }
+    try { history.replaceState(history.state, '', location.pathname + propre + location.hash); } catch (e) { return; }
+  }
+  function gardeVerifier() {
+    if (gardePret()) { gardeEnlever(); gardeAdresse(); return; }
+    if (gardeMot) { return; }
+    if (document.readyState === 'loading' && gardeEcoule() < GARDE_BLOQUE) { return; }
+    gardeMontrer();
+  }
+  setTimeout(gardeVerifier, GARDE_BLOQUE);
+  document.addEventListener('DOMContentLoaded', gardeVerifier);
+}());
+</script>
 <style>
 /* Écrit pour Safari 12 (iPhone 6) : pas de syntaxe CSS récente. */
 :root {
@@ -3406,13 +3486,20 @@ button:focus { outline: 3px solid #0b5cad; outline-offset: 3px; }
   ranger('s', ''); ranger('essai', '');
   ranger('temps', '');     /* 7 déc. 2026 (version 11) : l'ancien compteur (temps d'écoute des 30 derniers jours) est remplacé par « capito.compte » */
   recevoirLien();
-  compteDeLaCle();     /* 7 déc. 2026 : le compte de la clé rangée (nouvelle clé : départ à zéro aujourd'hui) */
-  revVue = revRangee();     /* 6 déc. 2026 (point 11) : le numéro du rangement lu à l'ouverture */
-  if (!(cleService() && microPossible && retrouverTexte())) { montrerAccueil(''); }
+  /* 9 déc. 2026 (version 19, relecture Fable) : les étapes qui ne sont pas vitales (compte de la clé, texte gardé, résumé rouvert)
+     ne doivent pas déclencher le gardien : chacune est protégée à part. Seul l'échec du texte gardé ramène à l'accueil (texte vidé
+     d'abord, rien de moitié affiché), avec « Écouter » qui marche. Si l'accueil lui-même échoue, l'erreur passe : le gardien prend la main. */
+  var texteRevenu = false;
+  try { compteDeLaCle(); } catch (e) { signaler(e); }     /* 7 déc. 2026 : le compte de la clé rangée (nouvelle clé : départ à zéro aujourd'hui) */
+  try { revVue = revRangee(); } catch (e) { signaler(e); }     /* 6 déc. 2026 (point 11) : le numéro du rangement lu à l'ouverture */
+  try { texteRevenu = !!(cleService() && microPossible && retrouverTexte()); }
+  catch (e) { signaler(e); texteRevenu = false; try { viderTexte(); } catch (e2) { signaler(e2); } }
+  if (!texteRevenu) { montrerAccueil(''); }
   /* 7 déc. 2026 (mise à jour automatique) : l'encadré du résumé était ouvert avant le rechargement : il se rouvre, avec sa date. */
-  (function () { var o = lireMaj(); if (o.resume) { delete o.resume; rangerMaj(o); if (mode === 'repos') { resumeRelu(true); } } }());
+  try { (function () { var o = lireMaj(); if (o.resume) { delete o.resume; rangerMaj(o); if (mode === 'repos') { resumeRelu(true); } } }()); } catch (e) { signaler(e); }
   setTimeout(chercherVersion, 2000);
   setInterval(nettoyer, NETTOYAGE);     /* 6 déc. 2026 (48 h par paragraphe) : chaque minute, aussi pendant une écoute */
+  window.capitoPret = true;     /* 9 déc. 2026 (version 19) : démarrage fini, pour le gardien (en haut de la page). Toujours en dernier. */
 }());
 </script>
 </body>
